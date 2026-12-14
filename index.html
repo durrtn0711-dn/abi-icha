@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#eae6dc">
 <meta name="description" content="Abi & Icha — a love story and wedding reception invitation. Minggu, 24 Januari 2027, De Anglo Resto, Jepara.">
 <title>Abi &amp; Icha — Undangan Resepsi</title>
-<link rel="stylesheet" href="./wedding.css?v=15">
+<link rel="stylesheet" href="./wedding.css?v=16-cinema">
 </head>
 <body>
 <button id="sound" class="sound-toggle" type="button" aria-pressed="false" aria-label="Enable sound"><span class="sound-icon" aria-hidden="true">♪</span><span id="soundLabel">Sound off</span></button>
@@ -31,23 +31,26 @@
       <p class="date">24 JANUARY 2027</p>
       <div class="fine-rule" aria-hidden="true"></div>
       <p class="greeting">Thank you for being a kind presence in our lives. Your warmth has made our journey a little brighter. Before we welcome you into our next chapter, we would love to share how our story began.</p>
-      <button id="start" class="primary">This is our story</button>
+      <div class="welcome-actions">
+        <button id="directOpen" class="primary" type="button">Lihat Undangan</button>
+        <button id="start" class="secondary-button" type="button">Discover Our Story</button>
+      </div>
     </div>
   </article>
 </section>
 <section class="stage scene" id="story" hidden aria-label="Our love story">
   <h2>From Midnight to Forever</h2>
-  <div class="player"><video id="film" controls playsinline preload="metadata" poster="./poster.jpg?v=9" aria-label="A film about Abi and Icha"><source src="./kisah-icha-abi.mp4?v=9" type="video/mp4">Your browser does not support this video.</video></div>
+  <div class="player"><video id="film" controls playsinline preload="none" poster="./poster.jpg?v=9" aria-label="A film about Abi and Icha"><source src="./kisah-icha-abi.mp4?v=9" type="video/mp4">Your browser does not support this video.</video></div>
   <button class="primary" id="play" hidden>Play the story</button>
   <p class="play-help" id="playHelp" hidden>Tap play to continue with sound.</p>
-  <button class="quiet-button" id="skip">Open the invitation</button>
+  <button class="quiet-button" id="skip">Lihat Undangan</button>
 </section>
 <section class="envelope-screen scene" id="envelopeScreen" hidden aria-label="Open our wedding invitation">
   <div class="atmosphere" aria-hidden="true"></div>
   <div class="letter-stage">
     <p class="eyebrow envelope-eyebrow">Abi &amp; Icha</p>
     <h2>With love, for you.</h2>
-    <button class="envelope-button" id="openEnvelope" type="button" aria-label="Open our invitation">
+    <button class="envelope-button" id="openEnvelope" type="button" aria-label="Buka amplop undangan">
       <span class="envelope" id="envelope" aria-hidden="true">
         <span class="env-back"></span>
         <span class="env-lining"><span></span></span>
@@ -62,13 +65,14 @@
         <span class="env-flap"></span>
         <span class="wax-seal"><span>A<span class="seal-amp">&amp;</span>I</span></span>
       </span>
-      <span class="open-label">Open our invitation</span>
+      <span class="open-label">Buka amplop</span>
     </button>
   </div>
 </section>
 <section class="invitation scene" id="invitation" hidden aria-label="Undangan resepsi pernikahan Abi dan Icha">
   <div class="paper-birds" aria-hidden="true"></div>
-  <nav class="paper-nav" aria-label="Navigasi undangan"><button id="paperBack" type="button" hidden>Kembali</button><div class="paper-progress" aria-label="Posisi slide"><i class="on"></i><i></i><i></i></div></nav>
+  <nav class="paper-nav" aria-label="Navigasi undangan"><button id="paperBack" type="button" hidden>Kembali</button><div class="paper-progress" aria-label="Posisi slide"><i class="on"></i><i></i><i></i><i></i></div></nav>
+  <div class="cinema-foreground" id="cinemaForeground" aria-hidden="true"><img class="foreground-left" src="./paper-foliage.png" alt=""><img class="foreground-right" src="./paper-orchids.png" alt=""></div>
   <div class="modern-invite" id="paperBook">
     <section class="invite-slide invite-cover" id="coupleSlide" aria-label="Mempelai">
       <div class="book-spread" aria-hidden="true"><span class="paper-leaf left"></span><span class="paper-leaf right"></span><span class="book-spine"></span></div>
@@ -141,9 +145,34 @@
         </div>
         <p class="family-wish">Kehadiran dan doa restu Anda sangat berarti bagi kami.</p>
         <p class="signoff">With love,<br><span>Abi &amp; Icha</span></p>
-        <button class="quiet-button" id="replay" type="button">Watch our story again</button>
+        <div class="pull-control">
+          <span class="pull-caption">Tarik tali atau ketuk</span>
+          <button class="pull-cord" type="button" data-pull="closingSlide" aria-label="Tarik atau ketuk tali untuk menutup buku">
+            <span class="cord-eyelet" aria-hidden="true"></span><span class="cord-thread" aria-hidden="true"></span><span class="cord-tag"><span class="cord-knot" aria-hidden="true"></span><span>Penutup</span></span>
+          </button>
+        </div>
 
       </div>
+    </section>
+    <section class="invite-slide closing-slide" id="closingSlide" hidden inert aria-label="Penutup">
+      <div class="book-spread" aria-hidden="true"><span class="paper-leaf left"></span><span class="paper-leaf right"></span><span class="book-spine"></span></div>
+      <div class="paper-cut-decor" aria-hidden="true"><img class="cut closing-cut-a" src="./paper-orchids.png" alt=""><img class="cut closing-cut-b" src="./paper-foliage.png" alt=""></div>
+      <div class="slide-center closing-copy">
+        <div class="miniature-set" aria-hidden="true">
+          <div class="miniature-book"><div class="mini-page mini-left"></div><div class="mini-page mini-right"></div><span class="mini-spine"></span>
+            <div class="mini-pop mini-map"><img src="./pop-map.png" alt=""></div>
+            <div class="mini-pop mini-rings"><img src="./pop-rings.png" alt=""></div>
+            <div class="mini-pop mini-homes"><img src="./pop-homes.png" alt=""></div>
+          </div>
+          <img class="mini-floral mini-flower-a" src="./paper-blossoms.png" alt=""><img class="mini-floral mini-flower-b" src="./paper-foliage.png" alt="">
+        </div>
+        <h3>Terima kasih.</h3>
+        <p class="closing-message">Sampai jumpa di hari bahagia kami.</p>
+        <p class="closing-signature">Abi &amp; Icha</p>
+        <p class="closing-date">24 Januari 2027</p>
+        <div class="closing-actions"><button class="modern-button" id="backHome" type="button">Kembali ke awal</button><button class="quiet-button" id="replay" type="button">Lihat cerita kami</button></div>
+      </div>
+      <div class="closing-petals" aria-hidden="true"></div>
     </section>
     <div class="book-turn" id="bookTurn" aria-hidden="true" hidden>
       <div class="turn-leaf turn-left"><span class="turn-crease"></span><span class="turn-lines"></span></div>
@@ -154,6 +183,7 @@
 </section>
 <audio id="inviteMusic" src="./invitation-backsound.mp3?v=maher-zain-1" preload="auto" loop playsinline></audio>
 </main>
-<script src="./wedding.js?v=14" defer></script>
+<div class="camera-wipe" id="cameraWipe" hidden aria-hidden="true"><div class="wipe-paper"><span class="wipe-edge"></span><span class="wipe-grain"></span></div></div>
+<script src="./wedding.js?v=16-cinema" defer></script>
 </body>
 </html>
