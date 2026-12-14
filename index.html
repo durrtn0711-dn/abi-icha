@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eae6dc">
+<meta name="description" content="Abi & Icha — a love story and wedding reception invitation. Minggu, 24 Januari 2027, De Anglo Resto, Jepara.">
+<title>Abi &amp; Icha — Undangan Resepsi</title>
+<link rel="stylesheet" href="./wedding.css?v=15">
+</head>
+<body>
+<button id="sound" class="sound-toggle" type="button" aria-pressed="false" aria-label="Enable sound"><span class="sound-icon" aria-hidden="true">♪</span><span id="soundLabel">Sound off</span></button>
+<main>
+<section class="welcome scene" id="welcome" aria-label="Welcome">
+  <div class="atmosphere" aria-hidden="true"></div>
+  <article class="paper welcome-paper">
+    <div class="paper-content">
+      <p class="eyebrow welcome-label">Dear our beloved guest,</p>
+      <h1 class="signature-title"><span class="visually-hidden">Abi &amp; Icha</span><svg class="signature" viewBox="0 0 425 126" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
+<g class="line-a">
+ <path pathLength="1" d="M14 100 Q34 99 48 73 C58 55 64 32 81 18 C85 15 88 18 85 23 C76 43 68 80 72 96 C74 102 85 95 91 86"/>
+ <path pathLength="1" d="M37 71 Q69 66 89 67"/>
+ <path pathLength="1" d="M91 86 C99 71 108 50 112 34 C119 9 134 19 126 37 C119 52 103 64 95 83 C89 99 96 107 111 99 C123 92 132 74 121 70 C110 66 99 80 99 91 C102 99 121 93 134 83 C139 77 143 67 146 69 C148 71 135 96 141 99 Q145 103 158 90"/>
+ <path pathLength="1" d="M148 58 l.4 .1"/>
+</g>
+<path class="line-amp" pathLength="1" d="M199 75 C179 64 171 53 176 43 C182 32 200 35 199 47 C198 61 177 69 172 81 C162 106 193 113 211 88 L223 72 M190 57 C198 72 210 94 224 99"/>
+<g class="line-i">
+ <path pathLength="1" d="M234 37 Q252 25 280 33 Q289 35 284 40 M267 34 C262 54 250 84 248 95 M232 100 C245 105 269 100 285 88"/>
+ <path pathLength="1" d="M285 88 C296 70 311 64 314 73 C315 78 308 81 305 78 C301 71 289 80 289 91 C290 102 301 105 317 88 C327 72 335 48 339 35 C348 8 362 15 355 34 C348 50 329 67 321 84 C329 71 343 65 346 76 C349 87 335 94 343 100 C348 104 361 90 366 81 C373 68 389 65 389 79 C388 91 376 101 368 99 C358 95 369 75 380 71 C389 67 392 76 389 86 C386 97 394 105 409 92"/>
+</g></svg></h1>
+      <p class="date">24 JANUARY 2027</p>
+      <div class="fine-rule" aria-hidden="true"></div>
+      <p class="greeting">Thank you for being a kind presence in our lives. Your warmth has made our journey a little brighter. Before we welcome you into our next chapter, we would love to share how our story began.</p>
+      <button id="start" class="primary">This is our story</button>
+    </div>
+  </article>
+</section>
+<section class="stage scene" id="story" hidden aria-label="Our love story">
+  <h2>From Midnight to Forever</h2>
+  <div class="player"><video id="film" controls playsinline preload="metadata" poster="./poster.jpg?v=9" aria-label="A film about Abi and Icha"><source src="./kisah-icha-abi.mp4?v=9" type="video/mp4">Your browser does not support this video.</video></div>
+  <button class="primary" id="play" hidden>Play the story</button>
+  <p class="play-help" id="playHelp" hidden>Tap play to continue with sound.</p>
+  <button class="quiet-button" id="skip">Open the invitation</button>
+</section>
+<section class="envelope-screen scene" id="envelopeScreen" hidden aria-label="Open our wedding invitation">
+  <div class="atmosphere" aria-hidden="true"></div>
+  <div class="letter-stage">
+    <p class="eyebrow envelope-eyebrow">Abi &amp; Icha</p>
+    <h2>With love, for you.</h2>
+    <button class="envelope-button" id="openEnvelope" type="button" aria-label="Open our invitation">
+      <span class="envelope" id="envelope" aria-hidden="true">
+        <span class="env-back"></span>
+        <span class="env-lining"><span></span></span>
+        <span class="letter-preview">
+          <span class="preview-rule"></span>
+          <span class="preview-names">Abi &amp; Icha</span>
+          <span class="preview-date">24 · 01 · 2027</span>
+        </span>
+        <span class="env-front"></span>
+        <span class="env-fold left"></span>
+        <span class="env-fold right"></span>
+        <span class="env-flap"></span>
+        <span class="wax-seal"><span>A<span class="seal-amp">&amp;</span>I</span></span>
+      </span>
+      <span class="open-label">Open our invitation</span>
+    </button>
+  </div>
+</section>
+<section class="invitation scene" id="invitation" hidden aria-label="Undangan resepsi pernikahan Abi dan Icha">
+  <div class="paper-birds" aria-hidden="true"></div>
+  <nav class="paper-nav" aria-label="Navigasi undangan"><button id="paperBack" type="button" hidden>Kembali</button><div class="paper-progress" aria-label="Posisi slide"><i class="on"></i><i></i><i></i></div></nav>
+  <div class="modern-invite" id="paperBook">
+    <section class="invite-slide invite-cover" id="coupleSlide" aria-label="Mempelai">
+      <div class="book-spread" aria-hidden="true"><span class="paper-leaf left"></span><span class="paper-leaf right"></span><span class="book-spine"></span></div>
+      <div class="paper-layer layer-one" aria-hidden="true"></div><div class="paper-layer layer-two" aria-hidden="true"></div>
+      <div class="paper-cut-decor" aria-hidden="true"><img class="cut cut-a" src="./paper-orchids.png" alt=""><img class="cut cut-b" src="./paper-foliage.png" alt=""><img class="cut cut-c" src="./paper-blossoms.png" alt=""></div>
+      <div class="slide-center cover-copy">
+        <div class="pop-up-object pop-rings" aria-hidden="true"><span class="pop-floor"></span><span class="pop-foot left"></span><span class="pop-foot right"></span><span class="pop-shadow"></span><div class="pop-upright"><img src="./pop-rings.png" alt="" draggable="false"></div></div>
+        <p class="modern-kicker">Undangan resepsi pernikahan</p>
+        <h2 class="signature-title" id="inviteHeading" tabindex="-1"><span class="visually-hidden">Abi &amp; Icha</span><svg class="signature" viewBox="0 0 425 126" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
+<g class="line-a">
+ <path pathLength="1" d="M14 100 Q34 99 48 73 C58 55 64 32 81 18 C85 15 88 18 85 23 C76 43 68 80 72 96 C74 102 85 95 91 86"/>
+ <path pathLength="1" d="M37 71 Q69 66 89 67"/>
+ <path pathLength="1" d="M91 86 C99 71 108 50 112 34 C119 9 134 19 126 37 C119 52 103 64 95 83 C89 99 96 107 111 99 C123 92 132 74 121 70 C110 66 99 80 99 91 C102 99 121 93 134 83 C139 77 143 67 146 69 C148 71 135 96 141 99 Q145 103 158 90"/>
+ <path pathLength="1" d="M148 58 l.4 .1"/>
+</g>
+<path class="line-amp" pathLength="1" d="M199 75 C179 64 171 53 176 43 C182 32 200 35 199 47 C198 61 177 69 172 81 C162 106 193 113 211 88 L223 72 M190 57 C198 72 210 94 224 99"/>
+<g class="line-i">
+ <path pathLength="1" d="M234 37 Q252 25 280 33 Q289 35 284 40 M267 34 C262 54 250 84 248 95 M232 100 C245 105 269 100 285 88"/>
+ <path pathLength="1" d="M285 88 C296 70 311 64 314 73 C315 78 308 81 305 78 C301 71 289 80 289 91 C290 102 301 105 317 88 C327 72 335 48 339 35 C348 8 362 15 355 34 C348 50 329 67 321 84 C329 71 343 65 346 76 C349 87 335 94 343 100 C348 104 361 90 366 81 C373 68 389 65 389 79 C388 91 376 101 368 99 C358 95 369 75 380 71 C389 67 392 76 389 86 C386 97 394 105 409 92"/>
+</g></svg></h2>
+        <p class="full-name">Abi Manyu <span>&amp;</span> Durrotun Nasikhah</p>
+        <div class="tiny-ornament"></div>
+        <div class="date-stamp"><span>24</span><i></i><span>01</span><i></i><span>2027</span></div>
+        <p class="bismillah">Bismillahirrahmanirrahim</p>
+        <p class="invite-copy">Dengan memohon rahmat dan rida Allah SWT, kami mengundang Anda untuk hadir pada resepsi pernikahan kami.</p>
+        <div class="pull-control">
+          <span class="pull-caption">Tarik tali atau ketuk</span>
+          <button class="pull-cord" type="button" data-pull="eventSlide" aria-label="Tarik atau ketuk tali untuk detail resepsi">
+            <span class="cord-eyelet" aria-hidden="true"></span><span class="cord-thread" aria-hidden="true"></span><span class="cord-tag"><span class="cord-knot" aria-hidden="true"></span><span>Detail resepsi</span></span>
+          </button>
+        </div>
+      </div>
+      <span class="paper-fold-edge" aria-hidden="true"></span>
+    </section>
+
+    <section class="invite-slide event-slide" id="eventSlide" hidden inert aria-label="Detail resepsi">
+      <div class="book-spread" aria-hidden="true"><span class="paper-leaf left"></span><span class="paper-leaf right"></span><span class="book-spine"></span></div>
+      <div class="paper-layer event-arch" aria-hidden="true"></div>
+      <div class="paper-cut-decor" aria-hidden="true"><img class="cut event-cut-a" src="./paper-foliage.png" alt=""><img class="cut event-cut-b" src="./paper-orchids.png" alt=""></div>
+      <div class="slide-center event-copy">
+        <div class="pop-up-object pop-location" aria-hidden="true"><span class="pop-floor"></span><span class="pop-foot left"></span><span class="pop-foot right"></span><span class="pop-shadow"></span><div class="pop-upright"><img src="./pop-map.png" alt="" draggable="false"></div></div>
+        <p class="modern-kicker">Save the date</p>
+        <div class="date-editorial"><span class="day">Minggu</span><strong>24</strong><span class="month">Januari <span>2027</span></span></div>
+        <div class="event-time">11.00 – 12.30 WIB</div>
+        <div class="event-divider"></div>
+        <h3>De Anglo Resto</h3>
+        <p class="location">Jl. HOS. Cokroaminoto No. 15, Demaan,<br>Jepara, Jawa Tengah</p>
+        <div class="event-actions"><a class="modern-button" id="mapsLocation" href="https://www.google.com/maps/search/?api=1&amp;query=de%20Anglo%20Resto%20Jepara&amp;query_place_id=ChIJIxJVSfwecS4RNUU0U3W0cAA" target="_top" rel="noopener">Buka Google Maps</a><button class="modern-button outline" id="calendar" type="button">Simpan tanggal</button></div>
+        <button type="button" class="quiet-button" id="copyAddress">Salin alamat</button><p id="copyStatus" role="status" hidden></p>
+        <div class="pull-control">
+          <span class="pull-caption">Tarik tali atau ketuk</span>
+          <button class="pull-cord" type="button" data-pull="familySlide" aria-label="Tarik atau ketuk tali untuk kami yang berbahagia">
+            <span class="cord-eyelet" aria-hidden="true"></span><span class="cord-thread" aria-hidden="true"></span><span class="cord-tag"><span class="cord-knot" aria-hidden="true"></span><span>Kami yang berbahagia</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="invite-slide family-slide" id="familySlide" hidden inert aria-label="Kami yang berbahagia">
+      <div class="book-spread" aria-hidden="true"><span class="paper-leaf left"></span><span class="paper-leaf right"></span><span class="book-spine"></span></div>
+      <div class="paper-layer family-one" aria-hidden="true"></div><div class="paper-layer family-two" aria-hidden="true"></div>
+      <div class="paper-cut-decor" aria-hidden="true"><img class="cut family-cut-a" src="./paper-blossoms.png" alt=""><img class="cut family-cut-b" src="./paper-foliage.png" alt=""></div>
+      <div class="slide-center family-copy">
+        <div class="pop-up-object pop-homes" aria-hidden="true"><span class="pop-floor"></span><span class="pop-foot left"></span><span class="pop-foot right"></span><span class="pop-shadow"></span><div class="pop-upright"><img src="./pop-homes.png" alt="" draggable="false"></div></div>
+        <h3>Kami yang<br>berbahagia</h3>
+        <div class="family-names">
+          <article class="family-slip"><img class="family-island island-java" src="./family-java.png" alt="Siluet Pulau Jawa"><span class="slip-fold" aria-hidden="true"></span><p><span>Keluarga</span>Bapak Ahmad Rofiq<br>&amp; Ibu Siti Ati'ah</p></article>
+          <div class="family-join" aria-hidden="true"></div>
+          <article class="family-slip"><img class="family-island island-babel" src="./family-bangka-belitung.png" alt="Siluet Kepulauan Bangka Belitung"><span class="slip-fold" aria-hidden="true"></span><p><span>Keluarga</span>Bapak Fikas<br>&amp; Ibu Ernawati</p></article>
+        </div>
+        <p class="family-wish">Kehadiran dan doa restu Anda sangat berarti bagi kami.</p>
+        <p class="signoff">With love,<br><span>Abi &amp; Icha</span></p>
+        <button class="quiet-button" id="replay" type="button">Watch our story again</button>
+
+      </div>
+    </section>
+    <div class="book-turn" id="bookTurn" aria-hidden="true" hidden>
+      <div class="turn-leaf turn-left"><span class="turn-crease"></span><span class="turn-lines"></span></div>
+      <div class="turn-leaf turn-right"><span class="turn-crease"></span><span class="turn-lines"></span></div>
+      <div class="turn-binding"></div>
+    </div>
+  </div>
+</section>
+<audio id="inviteMusic" src="./invitation-backsound.mp3" preload="auto" loop playsinline></audio>
+</main>
+<script src="./wedding.js?v=14" defer></script>
+</body>
+</html>
