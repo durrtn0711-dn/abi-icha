@@ -621,3 +621,9 @@ html,body{max-width:100%;overflow-x:clip}
 .calendar-skip{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:12;background:#f9f5e8;border:1px solid #a6b39b;color:#4d6749;padding:8px 14px;border-radius:2px;font:700 .72rem/1.1 var(--sans);cursor:pointer;box-shadow:0 5px 20px #425d3b29}
 @media(max-height:550px){.calendar-set{width:min(60vw,325px,83svh);top:46%}.calendar-heading span{font-size:1.85rem}.calendar-heading strong{font-size:1rem}.cal-day{font-size:.72rem}.cal-weekday{font-size:.48rem}}
 @media(prefers-reduced-motion:reduce){.calendar-journey{display:none!important}}
+
+/* Calendar entrance: page passes in front of the lens, then the desk calendar
+   opens on a real lower hinge. No page-to-calendar alpha crossfade. */
+.camera-wipe.calendar-turn{z-index:110}
+.desk-calendar{transform-origin:50% 100%;backface-visibility:hidden;will-change:transform}
+.calendar-backstand{transform-origin:0 100%;will-change:transform}

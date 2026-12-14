@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const welcome=$('welcome'),story=$('story'),gate=$('envelopeScreen'),invite=$('invitation'),film=$('film'),play=$('play'),help=$('playHelp'),sound=$('sound'),soundLabel=$('soundLabel'),envelope=$('envelope'),openEnvelope=$('openEnvelope'),inviteMusic=$('inviteMusic');
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-let current=gate,changing=false,opening=false,soundOn=false,soundChosen=false,audio=null,master=null,birdTimer=null,birdNotes=[];
+let current=gate,changing=false,opening=false,soundOn=true,soundChosen=false,audio=null,master=null,birdTimer=null,birdNotes=[];
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 // A compositor-driven camera rig. Each paper set has independent rear, middle
 // and foreground motion; the sheet crossing the lens conceals the set change.
@@ -121,7 +121,7 @@ for(let i=0;i<14;i++){
  const p=document.createElement('i');p.className='petal';p.style.setProperty('--x',((i*29+7)%100)+'%');p.style.setProperty('--w',(7+(i*5)%11)+'px');p.style.setProperty('--dur',(8+(i*3)%9)+'s');p.style.setProperty('--delay',(-i*1.67)+'s');document.querySelector('.closing-petals').append(p);
 }
 function showScene(to){
- stopBirds();const before=current;before.hidden=true;before.classList.remove('exit','enter');
+ stopAutoPull();stopBirds();const before=current;before.hidden=true;before.classList.remove('exit','enter');
  current=to;to.hidden=false;to.classList.remove('enter');void to.offsetWidth;to.classList.add('enter');
  window.scrollTo({top:0,behavior:'instant'});soundUI();
  if(to!==story)startBirds();
@@ -180,7 +180,7 @@ openEnvelope.addEventListener('click',async()=>{
  await delay(1720);clearShot(camera);
  // Let guests read Abi & Icha and 24.01.2027 on the card before take-off.
  await delay(450);
- const r=letter.getBoundingClientRect();const launch=paperBurst(r).catch(()=>{storm.hidden=true;stormRunning=false;gate.style.visibility='';showScene(invite);changing=false;});
+ const r=letter.getBoundingClientRect();const launch=paperBurst(r).catch(()=>{storm.hidden=true;stormRunning=false;gate.style.visibility='';showScene(invite);changing=false;scheduleAutoPull();});
  // Hidden by the duplicate flying card instead of disappearing during the rise.
  letter.style.opacity='0';
  await launch;
@@ -188,13 +188,13 @@ openEnvelope.addEventListener('click',async()=>{
 });
 $('replay').addEventListener('click',()=>{
  if(changing||paperBusy||current!==invite)return;
- stopBackground();stopBirds();resetEnvelope();invite.hidden=true;invite.classList.remove('enter');current=story;story.hidden=false;story.classList.remove('enter');void story.offsetWidth;story.classList.add('enter');window.scrollTo(0,0);
+ stopAutoPull();stopBackground();stopBirds();resetEnvelope();invite.hidden=true;invite.classList.remove('enter');current=story;story.hidden=false;story.classList.remove('enter');void story.offsetWidth;story.classList.add('enter');window.scrollTo(0,0);
  setSound(soundOn);if(soundOn)unlock();film.muted=!soundOn;film.preload='auto';try{film.currentTime=0}catch{}
  film.play().catch(()=>{play.hidden=false;help.hidden=false});
 });
 $('backHome').addEventListener('click',()=>{
  if(paperBusy||changing||current!==invite)return;
- stopBackground();resetEnvelope();move(gate);
+ stopAutoPull();stopBackground();resetEnvelope();move(gate);
 });
 $('calendar').addEventListener('click',()=>{
  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Abi Icha//Resepsi//ID','BEGIN:VEVENT','UID:abi-icha-20270124@invitation','DTSTAMP:20261213T160000Z','DTSTART:20270124T040000Z','DTEND:20270124T053000Z','SUMMARY:Resepsi Abi dan Icha','LOCATION:De Anglo Resto\\, Jepara\\, Jawa Tengah','END:VEVENT','END:VCALENDAR',''].join('\r\n');
@@ -231,16 +231,46 @@ startSignature(welcome);
 // a tap, Enter, or Space gives guests the same transition without requiring a gesture.
 const paperBook=$('paperBook'), paperSlides=Array.from(paperBook.querySelectorAll('.invite-slide')),paperBack=$('paperBack'),bookTurn=$('bookTurn');
 let paperIndex=0,paperBusy=false;const TRAVEL_MS=2280,SWAP_MS=940;
+let autoPullTimer=0,autoPullFrame=0,autoPullActive=null;
+const AUTO_PULL_MS=5000;
+function stopAutoPull(){
+ clearTimeout(autoPullTimer);autoPullTimer=0;cancelAnimationFrame(autoPullFrame);autoPullFrame=0;
+ if(autoPullActive){resetCord(autoPullActive.cord,autoPullActive.slide);autoPullActive=null}
+}
+function scheduleAutoPull(){
+ stopAutoPull();
+ if(current!==invite||paperBusy||changing||invite.hidden||document.hidden)return;
+ const slide=paperSlides[paperIndex],cord=slide.querySelector('.pull-cord');
+ if(!cord||slide.inert||slide.hidden)return;
+ const target=paperSlides.findIndex(el=>el.id===cord.dataset.pull);
+ if(target<0)return;
+ autoPullTimer=setTimeout(()=>{
+  autoPullTimer=0;if(current!==invite||paperBusy||changing||document.hidden||paperSlides[paperIndex]!==slide)return;
+  if(reduce()){goPaper(target);return}
+  autoPullActive={cord,slide};cord.classList.add('dragging');slide.classList.add('pulling');
+  const start=performance.now(),duration=620;
+  const tick=now=>{
+   if(!autoPullActive)return;
+   const t=clamp((now-start)/duration,0,1),q=t*t*(3-2*t),pull=72*q;
+   cord.style.setProperty('--pull',pull+'px');slide.style.setProperty('--page-pull',pull+'px');slide.style.setProperty('--page-tilt',(-pull*.065)+'deg');
+   if(t<1){autoPullFrame=requestAnimationFrame(tick);return}
+   autoPullFrame=0;autoPullActive=null;
+   slide.style.setProperty('--depart-shift',(pull*.18)+'px');slide.style.setProperty('--depart-tilt',(-pull*.065)+'deg');goPaper(target);
+  };autoPullFrame=requestAnimationFrame(tick);
+ },AUTO_PULL_MS);
+}
+
 function updatePaperNav(){
  paperBack.hidden=paperIndex===0;paperBack.disabled=paperBusy;
  const dots=Array.from(document.querySelectorAll('.paper-progress i'));dots.forEach((d,i)=>d.classList.toggle('on',i===paperIndex));
  document.querySelector('.paper-progress').setAttribute('aria-label','Halaman '+(paperIndex+1)+' dari '+paperSlides.length);
+ scheduleAutoPull();
 }
 function resetCord(el,slide){
  el.style.setProperty('--pull','0px');slide.style.setProperty('--page-pull','0px');slide.style.setProperty('--page-tilt','0deg');slide.style.removeProperty('--depart-shift');slide.style.removeProperty('--depart-tilt');el.classList.remove('dragging');slide.classList.remove('pulling');
 }
 function resetPaper(){
- paperIndex=0;paperBusy=false;bookTurn.hidden=true;bookTurn.className='book-turn';paperBook.classList.remove('cinematic-active');stopForeground();paperSlides.forEach((p,i)=>{
+ stopAutoPull();paperIndex=0;paperBusy=false;bookTurn.hidden=true;bookTurn.className='book-turn';paperBook.classList.remove('cinematic-active');stopForeground();paperSlides.forEach((p,i)=>{
    p.hidden=i!==0;p.inert=i!==0;p.classList.remove('is-current','is-incoming','is-leaving','backwards','pulling','snapback','first-opening','pop-reveal');
    if(i===0)p.classList.add('is-current','first-opening');
    for(const el of p.querySelectorAll('.pull-cord'))resetCord(el,p);
@@ -426,7 +456,7 @@ unfoldPaper.addEventListener('click',async()=>{
  gate.style.visibility='';showScene(invite);bundleStage.classList.add('revealing');
  const fade=shot(storm,[{opacity:1,offset:0},{opacity:0,offset:1,easing:ease}],700);
  await delay(700);storm.hidden=true;clearShot(fade);storm.className='paper-storm';bundleStage.hidden=true;bundleStage.className='origami-garden';storm.querySelector('.storm-backdrop').style.opacity='';stormRunning=false;
- await delay(420);changing=false;$('inviteHeading').focus({preventScroll:true});
+ await delay(420);changing=false;scheduleAutoPull();$('inviteHeading').focus({preventScroll:true});
 });
 
 function bezier(p,q,c,t){let s=1-t;return {x:s*s*p.x+2*s*t*c.x+t*t*q.x,y:s*s*p.y+2*s*t*c.y+t*t*q.y}}
@@ -685,8 +715,9 @@ function paintVillage(ctx,w,h,progress,elapsed){
 // into the miniature street. The car remains stationary until the pan ends.
 const calendarJourney=$('calendarJourney'),calendarWorld=$('calendarWorld'),calendarDate24=$('calendarDate24'),calendarStamp=$('calendarStamp'),calendarInk=$('calendarInk'),skipCalendar=$('skipCalendar');
 async function calendarTransition(revealRoad){
- calendarJourney.hidden=false;calendarWorld.style.transform='none';calendarInk.style.opacity='0';calendarStamp.style.opacity='0';calendarJourney.style.transform='none';skipCalendar.disabled=false;
- let skipped=false,roadReady=false,stop;
+ calendarJourney.hidden=true;calendarWorld.style.transform='none';calendarInk.style.opacity='0';calendarStamp.style.opacity='0';calendarJourney.style.transform='none';skipCalendar.disabled=false;
+ let skipped=false,roadReady=false,stop,entryWipe=null;
+ const calendarSet=$('calendarSet'),deskCalendar=calendarSet.querySelector('.desk-calendar'),backstand=calendarSet.querySelector('.calendar-backstand');
  const animations=[];
  const interrupt=new Promise(resolve=>stop=resolve);
  const skip=()=>{if(skipped)return;skipped=true;stop();};
@@ -695,12 +726,36 @@ async function calendarTransition(revealRoad){
  const animate=(el,frames,ms)=>{const a=shot(el,frames,ms);animations.push(a);return a};
  function ready(){if(!roadReady){roadReady=true;revealRoad()}}
  try {
-   // A new paper set arrives from behind the open invitation.
-   animate(calendarJourney,[{opacity:0,offset:0,easing:ease},{opacity:1,offset:1}],380);
-   const wide=animate(calendarWorld,[
-    {transform:'translate3d(0,19px,0) scale(.90)',offset:0,easing:ease},
-    {transform:'translate3d(0,0,0) scale(1)',offset:1}],720);
-   await phase(980);clearShot(wide);if(skipped)return ready();
+   // The existing page crosses the lens as a physical sheet. Behind it,
+   // the desk calendar rises off the paper surface and unfolds on its hinge.
+   cameraWipe.classList.add('calendar-turn');
+   const oldCamera=animate(paperBook,[
+    {transform:cameraPose(),offset:0,easing:'cubic-bezier(.30,.06,.23,1)'},
+    {transform:cameraPose(1.42,-12,44,13,-8,-4),offset:1}
+   ],640);
+   entryWipe=beginWipe(1540);
+   await phase(630);
+   calendarJourney.hidden=false;
+   calendarWorld.style.transform='translate3d(0,0,0) scale(1)';
+   animate(calendarWorld,[
+    {transform:'translate3d(0,38px,0) scale(.88)',offset:0,easing:'cubic-bezier(.16,.70,.21,1)'},
+    {transform:'translate3d(0,0,0) scale(1)',offset:1}
+   ],1180);
+   animate(deskCalendar,[
+    {transform:'perspective(950px) rotateX(76deg) rotateY(-4deg)',offset:0,easing:'cubic-bezier(.2,.72,.2,1)'},
+    {transform:'perspective(950px) rotateX(-3deg) rotateY(-4deg)',offset:.83,easing:'cubic-bezier(.24,.65,.3,1)'},
+    {transform:'rotateX(2deg) rotateY(-4deg)',offset:1}
+   ],1150);
+   animate(backstand,[
+    {transform:'scaleX(.12) skewY(-15deg)',offset:0,easing:ease},
+    {transform:'scaleX(1) skewY(0deg)',offset:1}
+   ],1050);
+   await phase(920);finishWipe(entryWipe);entryWipe=null;cameraWipe.classList.remove('calendar-turn');
+   clearShot(oldCamera);if(skipped)return ready();
+   await phase(280);if(skipped)return ready();
+   animations.forEach(clearShot);animations.length=0;
+   calendarWorld.style.transform='none';
+   await phase(260);if(skipped)return ready();
    // Aim at the actual DOM rectangle, so the camera centers the 24th even
    // on a small phone or when the device rotates.
    const r=calendarDate24.getBoundingClientRect(),w=innerWidth,h=innerHeight;
@@ -710,10 +765,9 @@ async function calendarTransition(revealRoad){
    const view=(s,x,y,angle=0)=>'translate3d('+x+'px,'+y+'px,0) scale('+s+') rotate('+angle+'deg)';
    const close=view(zoom,tx,ty);
    const zoomIn=animate(calendarWorld,[
-    {transform:'none',offset:0,easing:'cubic-bezier(.30,.04,.20,1)'},
-    {transform:view(1.52,tx*.25,ty*.25,-.25),offset:.34,easing:'cubic-bezier(.26,.10,.20,1)'},
-    {transform:close,offset:1}],1060);
-   await phase(1060);calendarWorld.style.transform=close;clearShot(zoomIn);if(skipped)return ready();
+    {transform:'translate3d(0px,0px,0) scale(1) rotate(0deg)',offset:0,easing:'cubic-bezier(.37,.05,.20,1)'},
+    {transform:close,offset:1}],1280);
+   await phase(1280);calendarWorld.style.transform=close;clearShot(zoomIn);if(skipped)return ready();
    // The physical rubber stamp arrives, makes contact with the paper, then
    // lifts away to leave a slightly irregular pink ink impression.
    const press=animate(calendarStamp,[
@@ -732,18 +786,25 @@ async function calendarTransition(revealRoad){
     {opacity:0,transform:'translate(-10%,-355%) rotate(16deg)',offset:1}],660);
    await phase(660);calendarStamp.style.opacity='0';clearShot(lift);if(skipped)return ready();
    await phase(550);if(skipped)return ready();
-   // The camera travels UP: the foreground calendar drops out of the
-   // bottom of frame, uncovering the road set above it without a white flash.
+   // Begin the ascent with a small pull-back from the date. The street
+   // and calendar then share the same vertical sweep; their edges meet.
+   const rise=animate(calendarWorld,[
+    {transform:close,offset:0,easing:'cubic-bezier(.30,.04,.23,1)'},
+    {transform:view(zoom*.85,tx*.85,ty*.85+innerHeight*.10),offset:1}
+   ],340);
+   await phase(340);if(skipped)return ready();
    ready();
+   const panEase='cubic-bezier(.45,.05,.24,1)';
    const roadPan=animate(roadJourney,[
-    {transform:'translateY(-21%) scale(1.05)',offset:0,easing:'cubic-bezier(.32,.04,.18,1)'},
-    {transform:'translateY(0%) scale(1)',offset:1}],1000);
+    {transform:'translate3d(0,-100%,0)',offset:0,easing:panEase},
+    {transform:'translate3d(0,0%,0)',offset:1}],1280);
    const liftWorld=animate(calendarJourney,[
-    {transform:'translateY(0)',offset:0,easing:'cubic-bezier(.32,.04,.18,1)'},
-    {transform:'translateY(110%)',offset:1}],1000);
-   await phase(1000);clearShot(roadPan);clearShot(liftWorld);
+    {transform:'translate3d(0,0%,0)',offset:0,easing:panEase},
+    {transform:'translate3d(0,100%,0)',offset:1}],1280);
+   await phase(1280);
+   calendarJourney.hidden=true;clearShot(roadPan);clearShot(liftWorld);clearShot(rise);
  }finally{
-   ready();skipCalendar.removeEventListener('click',skip);calendarJourney.hidden=true;
+   ready();skipCalendar.removeEventListener('click',skip);calendarJourney.hidden=true;if(entryWipe)finishWipe(entryWipe);cameraWipe.classList.remove('calendar-turn');
    animations.forEach(clearShot);calendarJourney.style.transform='';calendarWorld.style.transform='';calendarStamp.style.opacity='0';skipCalendar.disabled=false;
  }
 }
@@ -799,7 +860,7 @@ async function roadTransition(old,next,nextIndex){
 }
 
 function openBook(){
- if(reduce())return;
+ if(reduce()){scheduleAutoPull();return;} 
  paperBusy=true;paperBook.classList.add('cinematic-active');bookTurn.hidden=false;bookTurn.className='book-turn opening';updatePaperNav();startForeground(false,true);
  const camera=shot(paperBook,[
   {transform:cameraPose(1.95,26,46,13,-15,-5),offset:0,easing:'cubic-bezier(.18,.72,.21,1)'},
@@ -812,7 +873,7 @@ function openBook(){
 }
 async function goPaper(nextIndex){
  if(paperBusy||changing||nextIndex<0||nextIndex>=paperSlides.length||nextIndex===paperIndex||current!==invite)return;
- paperBusy=true;updatePaperNav();rustle();
+ stopAutoPull();paperBusy=true;updatePaperNav();rustle();
  const old=paperSlides[paperIndex],next=paperSlides[nextIndex],goingBack=nextIndex<paperIndex,dir=goingBack?-1:1,closing=next.id==='closingSlide';
  const active=document.activeElement;if(old.contains(active))active.blur();
  const focus=old.querySelector('.cord-eyelet')||old.querySelector('.pop-up-object,.miniature-set')||old;
@@ -869,7 +930,7 @@ for(const cord of document.querySelectorAll('.pull-cord')){
  let pointer=null,startY=0,lastPull=0,dragged=false,suppressUntil=0;
  cord.addEventListener('pointerdown',e=>{
   if(paperBusy||current!==invite||(e.pointerType==='mouse'&&e.button!==0))return;
-  pointer=e.pointerId;startY=e.clientY;lastPull=0;dragged=false;cord.setPointerCapture(pointer);
+  stopAutoPull();pointer=e.pointerId;startY=e.clientY;lastPull=0;dragged=false;cord.setPointerCapture(pointer);
   slide.classList.remove('snapback');cord.classList.add('dragging');slide.classList.add('pulling');
  });
  cord.addEventListener('pointermove',e=>{
@@ -883,13 +944,19 @@ for(const cord of document.querySelectorAll('.pull-cord')){
   const success=!cancel&&lastPull>=44;
   if(dragged||success)suppressUntil=performance.now()+550;
   if(success){slide.style.setProperty('--depart-shift',(lastPull*.18)+'px');slide.style.setProperty('--depart-tilt',(-lastPull*.065)+'deg');goPaper(target)}
-  else{slide.classList.add('snapback');resetCord(cord,slide);setTimeout(()=>slide.classList.remove('snapback'),350)}
+  else{slide.classList.add('snapback');resetCord(cord,slide);setTimeout(()=>slide.classList.remove('snapback'),350);scheduleAutoPull()}
   lastPull=0;
  }
  cord.addEventListener('pointerup',e=>release(e));
  cord.addEventListener('pointercancel',e=>release(e,true));
  cord.addEventListener('click',e=>{if(paperBusy||performance.now()<suppressUntil){e.preventDefault();return}goPaper(target)});
 }
+
+// Do not pull a page while a guest is interacting with it or the tab is hidden.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAutoPull();else scheduleAutoPull()});
+invite.addEventListener('pointerdown',e=>{if(!e.target.closest('.pull-cord'))stopAutoPull()},{passive:true});
+invite.addEventListener('pointerup',e=>{if(!e.target.closest('.pull-cord'))scheduleAutoPull()},{passive:true});
+invite.addEventListener('pointercancel',e=>{if(!e.target.closest('.pull-cord'))scheduleAutoPull()},{passive:true});
 
 // Resting depth responds gently to the guest's pointer/finger; motion is on
 // background surfaces only, so buttons never shift out from under a finger.
