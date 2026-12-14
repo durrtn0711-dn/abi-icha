@@ -556,3 +556,107 @@ html,body{max-width:100%;overflow-x:clip}
 .road-journey.is-arriving .road-top,.road-journey.is-arriving .road-bottom{opacity:0;transition:opacity .3s}
 @media(max-width:420px){.road-bottom{padding:12px 10px 6px}.road-stops{gap:4px}.road-note{font-size:.59rem}.road-top{top:40px}}
 @media(prefers-reduced-motion:reduce){.road-journey{display:none!important}}
+
+/* V4 – the paper garden is the continuation of the paper storm, not a new scene. */
+.origami-garden{position:absolute;inset:0;z-index:7;isolation:isolate;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .65s ease;background:radial-gradient(ellipse at 52% 32%,#faf7e9 0%,#f1f0df 40%,#c9d4bd 100%)}
+.origami-garden[hidden]{display:none!important}.origami-garden.visible{opacity:1}
+.garden-light{position:absolute;inset:-20%;background:radial-gradient(ellipse at 50% 35%,#fff8e3ab 0%,#fff8e338 30%,transparent 65%),radial-gradient(ellipse at 85% 78%,#5e7a5852 0%,transparent 45%);z-index:0}
+.garden-leaves{position:absolute;pointer-events:none;object-fit:contain;filter:drop-shadow(0 9px 8px #49694c25);opacity:.78;transform-origin:bottom left;animation:origami-garden-breeze 8s ease-in-out infinite}
+.leaves-left{width:clamp(180px,61vw,420px);left:-17%;bottom:-11%;transform:rotate(15deg)}
+.leaves-right{width:clamp(130px,38vw,310px);right:-14%;top:-9%;transform:rotate(182deg);opacity:.55;animation-delay:-4s}
+@keyframes origami-garden-breeze{0%,100%{rotate:-2deg}50%{rotate:2deg}}
+.garden-bloom-wrap{position:absolute;left:calc(50% + min(7vw,30px));top:55%;width:min(75vw,430px,61svh);transform:translate(-50%,-20%);filter:drop-shadow(0 18px 18px #3e564b35);z-index:2;transform-origin:32% 26%}
+.garden-bloom{display:block;width:100%;height:auto;animation:origami-bloom-breeze 5.5s ease-in-out infinite;transform-origin:32% 26%}
+@keyframes origami-bloom-breeze{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.8deg)}}
+.origami-garden.perched .garden-bloom{animation-play-state:paused}
+#origamiCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:5;display:block;pointer-events:none}
+.garden-pollen{position:absolute;inset:0;pointer-events:none;z-index:3}.garden-pollen i{position:absolute;left:var(--sx);top:var(--sy);width:var(--ss);height:var(--ss);border-radius:50%;background:#fff7d8;box-shadow:0 0 9px #fff1a0;opacity:0;animation:origami-dust 5s ease-in-out infinite;animation-delay:var(--sd)}
+.garden-pollen i:nth-child(1){--sx:18%;--sy:21%;--ss:4px;--sd:-1s}.garden-pollen i:nth-child(2){--sx:65%;--sy:37%;--ss:5px;--sd:-3s}.garden-pollen i:nth-child(3){--sx:86%;--sy:65%;--ss:3px;--sd:-1.8s}.garden-pollen i:nth-child(4){--sx:33%;--sy:58%;--ss:4px;--sd:-4s}.garden-pollen i:nth-child(5){--sx:47%;--sy:12%;--ss:3px;--sd:-2s}.garden-pollen i:nth-child(6){--sx:76%;--sy:21%;--ss:3px;--sd:-.4s}.garden-pollen i:nth-child(7){--sx:13%;--sy:79%;--ss:5px;--sd:-2.7s}
+@keyframes origami-dust{0%{opacity:0;transform:translate(0,25px)}35%{opacity:.8}70%{opacity:.5}100%{opacity:0;transform:translate(24px,-40px)}}
+.origami-tap{position:absolute;inset:0;background:none;border:0;z-index:6;pointer-events:none;color:#405641;font-family:var(--sans);padding:0;opacity:0;transition:opacity .5s ease;cursor:pointer}
+.origami-garden.perched .origami-tap:not(:disabled){opacity:1}
+.origami-target{position:absolute;left:var(--land-x,50%);top:var(--land-y,47%);width:clamp(146px,52vw,240px);height:clamp(110px,38vw,175px);border-radius:50%;transform:translate(-50%,-50%);pointer-events:auto}
+.origami-tap:disabled .origami-target,.origami-tap:disabled .origami-instruction{pointer-events:none}
+.origami-instruction{position:absolute;left:50%;bottom:max(8%,calc(env(safe-area-inset-bottom) + 28px));transform:translateX(-50%);padding:13px 23px;border:1px solid #70856a;background:#405641;color:#fff9e8;box-shadow:0 8px 20px #30413130;border-radius:3px;font:700 .86rem/1.2 var(--sans);white-space:nowrap;letter-spacing:.015em;pointer-events:auto}
+.origami-tap:focus-visible .origami-instruction{outline:3px solid #c8ad71;outline-offset:4px}
+.origami-garden.opening .origami-instruction,.origami-garden.opening .origami-target{opacity:0;pointer-events:none}.origami-garden.opening .garden-bloom-wrap{transition:opacity 1.3s ease;opacity:.25}.origami-garden.opening .garden-leaves{transition:opacity 1s ease;opacity:.2}
+.origami-garden.revealing{background:transparent}
+@media(max-height:550px){.garden-bloom-wrap{top:54%;width:min(46vw,310px,70svh)}.origami-instruction{bottom:5%}}
+
+/* A tangible, standing paper calendar on a miniature desk. */
+.calendar-journey{position:fixed;inset:0;z-index:102;overflow:hidden;isolation:isolate;background:#dddcc9;touch-action:manipulation}
+.calendar-journey[hidden]{display:none!important}
+.calendar-world{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform;isolation:isolate;overflow:visible;background:#e5e8d7}
+.calendar-wall{position:absolute;inset:-80% -60% 28%;background:radial-gradient(ellipse at 42% 67%,#fbf8eb 0%,#ebeddb 26%,#c5d1b9 75%,#a7b9a3 100%);box-shadow:inset 0 -40px 70px #758c6740}
+.calendar-wall:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(104deg,transparent 0 11%,#fff9e737 12%,transparent 15% 24%);opacity:.38;transform:skew(-8deg)}
+.desk-surface{position:absolute;inset:68% -65% -70%;background:linear-gradient(155deg,#e1d9bd,#c9bd9c 48%,#d5c8a9 90%);box-shadow:0 -6px 0 #f5ebd390,0 -16px 35px #455f3730;transform-origin:top;overflow:hidden}
+.desk-surface:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(166deg,#bcb08c04 0px,#bcb08c36 1px,transparent 3px,transparent 22px),url('./paper-grain.webp');opacity:.62}
+.calendar-orchid{position:absolute;left:-13%;top:51%;width:min(44vw,260px);z-index:2;filter:drop-shadow(0 11px 13px #53634350);transform:rotate(-20deg);opacity:.96;pointer-events:none}
+.desk-pencil{position:absolute;height:9px;width:min(27vw,147px);left:64%;top:83%;border-radius:2px;background:linear-gradient(0deg,#98714c,#d5b88a 32%,#f2d4a3 56%,#ac8a5d 90%);box-shadow:2px 5px 6px #685c4630;transform:rotate(-11deg);z-index:3}.desk-pencil:before{content:"";position:absolute;left:-23px;top:0;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;border-right:23px solid #e7c69a}.desk-pencil:after{content:"";position:absolute;left:-24px;top:3px;width:7px;height:3px;background:#52544a;clip-path:polygon(0 50%,100% 0,100% 100%)}
+.calendar-set{position:absolute;width:min(83vw,480px,70svh);left:50%;top:48%;transform:translate(-50%,-48%);z-index:4;perspective:1000px}
+.calendar-ground-shadow{position:absolute;left:2%;right:-12%;bottom:-11%;height:17%;background:#4d573f55;border-radius:50%;filter:blur(12px);z-index:-1;transform:skewY(-3deg)}
+.calendar-foot{position:absolute;left:-3%;right:-3%;bottom:-6%;height:13%;background:linear-gradient(162deg,#8c9c7e 5%,#b8c1a4 47%,#788c73 100%);clip-path:polygon(4% 0,96% 0,100% 89%,0 100%);box-shadow:0 12px 17px #48594133;z-index:0}
+.calendar-backstand{position:absolute;right:-9%;top:0;width:20%;height:108%;background:linear-gradient(95deg,#b2bda0,#8c9a7f 80%);clip-path:polygon(0 0,21% 6%,100% 100%,0 96%);filter:drop-shadow(5px 9px 5px #4c5d3a35)}
+.desk-calendar{position:relative;padding:3.5% 4% 4%;background:#a9b69a;border:1px solid #819477;border-top-width:4px;box-shadow:0 7px 0 #7b8c71,0 17px 24px #4b5a4438;transform:rotateX(2deg) rotateY(-4deg);transform-origin:center;z-index:1}
+.calendar-paper{position:relative;background:#fbf6e6 url('./paper-grain.webp');padding:6.5% 6% 4%;box-shadow:1px 3px 0 #d7d1bd,2px 5px 0 #e9e1c9,2px 7px 0 #b8b9a1,0 10px 9px #45563f27;min-width:0}
+.calendar-paper:after{content:"";position:absolute;right:0;bottom:0;width:13%;aspect-ratio:1;clip-path:polygon(100% 0,100% 100%,0 100%);background:linear-gradient(135deg,transparent,#d9d1b6 48%,#fdf9e9 51%);pointer-events:none}
+.calendar-binding{position:absolute;left:9%;right:9%;top:-4%;height:11%;display:flex;justify-content:space-between;align-items:center;z-index:4;pointer-events:none}
+.calendar-binding i{display:block;width:3.7%;height:100%;border:2px solid #7c7863;border-left-color:#c8c3ad;border-bottom-color:#515d48;border-radius:50%;box-shadow:1px 1px 0 #fff9e7,inset 1px 0 0 #6e765c76;transform:rotate(-12deg);background:linear-gradient(90deg,transparent 40%,#fff5d52a 70%,transparent)}
+.calendar-heading{display:flex;align-items:baseline;justify-content:space-between;gap:9px;border-bottom:1px solid #b8c1a6;padding-bottom:5%;margin-bottom:3%;color:#3d5840}
+.calendar-heading span{font:400 clamp(1.95rem,7vw,3.5rem)/.95 var(--serif);letter-spacing:-.045em}
+.calendar-heading strong{font:600 clamp(1rem,4vw,1.8rem)/1 var(--sans);letter-spacing:.05em;color:#71816d;font-variant-numeric:tabular-nums}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:auto;gap:0;overflow:visible}
+.cal-weekday{font:700 clamp(.48rem,2vw,.76rem)/1.3 var(--sans);letter-spacing:.02em;text-transform:uppercase;color:#73816b;text-align:center;padding:4px 0 7px;border-bottom:1px solid #d8dbc8}
+.cal-day{position:relative;aspect-ratio:1.12;display:grid;place-items:center;min-width:0;font:500 clamp(.75rem,3.15vw,1.2rem)/1 var(--sans);font-variant-numeric:tabular-nums;color:#425a40;border-bottom:1px solid #d4dac459;text-align:center}
+.cal-day span{position:relative;z-index:2}.cal-weekday.sunday,.cal-day.sunday{color:#a15b75}.cal-day.chosen{z-index:5;overflow:visible}.cal-day.chosen span{font-weight:700}
+.calendar-footnote{font:italic 400 clamp(.75rem,3.2vw,1.14rem)/1.1 var(--serif);text-align:right;color:#6e8268;padding-top:5%;letter-spacing:.02em}
+.date-ink{position:absolute;left:50%;top:50%;width:93%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(-12deg);border:1.8px solid #c25b8b;border-radius:49% 50% 48% 52%;box-shadow:inset 0 0 0 .65px #ce78a3,0 0 0 .4px #c75c8d;background:linear-gradient(150deg,#e291b822,transparent 80%);opacity:0;z-index:3;pointer-events:none}
+.date-ink:after{content:"";position:absolute;inset:-2px;border:1px dashed #c97da15c;border-radius:50% 46% 49% 48%}
+.ink-heart{position:absolute;font:700 .45em var(--sans);right:-10%;top:-6%;color:#c45489;background:#fbf6e6;border-radius:50%;padding:.08em .12em}
+.stamp-tool{position:absolute;left:50%;top:49%;width:93%;height:120%;transform:translate(-50%,-102%);z-index:9;pointer-events:none;opacity:0;filter:drop-shadow(1px 2px 2px #3c2e2b66);will-change:transform,opacity}
+.stamp-tool i{display:block;position:absolute;left:50%;transform:translateX(-50%)}
+.stamp-knob{top:0;width:56%;height:38%;border-radius:56% 56% 39% 40%;background:radial-gradient(ellipse at 37% 26%,#e9b2c6,#ae597d 46%,#85465e 80%);box-shadow:inset 0 -1px 0 #814f66}
+.stamp-neck{top:28%;width:28%;height:46%;border-radius:20%;background:linear-gradient(90deg,#9e4c6c,#e7a9b9 50%,#ba6e8d 80%,#8e4d69)}
+.stamp-base{bottom:-3%;width:100%;height:31%;border-radius:5% 5% 17% 17%;background:linear-gradient(0deg,#a64e7c 0 20%,#7c3a5a 21% 32%,#ddb7c4 33% 65%,#f0cccf 66% 100%);box-shadow:inset 0 1px 0 #f7e5dc}
+.calendar-skip{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:12;background:#f9f5e8;border:1px solid #a6b39b;color:#4d6749;padding:8px 14px;border-radius:2px;font:700 .72rem/1.1 var(--sans);cursor:pointer;box-shadow:0 5px 20px #425d3b29}
+@media(max-height:550px){.calendar-set{width:min(60vw,325px,83svh);top:46%}.calendar-heading span{font-size:1.85rem}.calendar-heading strong{font-size:1rem}.cal-day{font-size:.72rem}.cal-weekday{font-size:.48rem}}
+@media(prefers-reduced-motion:reduce){.calendar-journey{display:none!important}}
+
+/* Calendar entrance: page passes in front of the lens, then the desk calendar
+   opens on a real lower hinge. No page-to-calendar alpha crossfade. */
+.camera-wipe.calendar-turn{z-index:110}
+.desk-calendar{transform-origin:50% 100%;backface-visibility:hidden;will-change:transform}
+.calendar-backstand{transform-origin:0 100%;will-change:transform}
+
+/* V5: smooth composited camera / scene transitions. Keep expensive decoration
+   static while translating entire layers; pause inactive document animations. */
+.motion-paused *, .motion-paused *::before,.motion-paused *::after{animation-play-state:paused!important}
+.origami-garden.landing .garden-bloom{animation-play-state:paused}
+.road-progress span{width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform}
+.road-top h2{will-change:transform,opacity}
+.storm-sheet,.storm-hero,.wipe-paper,.map-sheet,.star-reveal-sheet,.road-paper-reveal{will-change:transform,opacity}
+#origamiCanvas,#roadCanvas{backface-visibility:hidden;transform:translateZ(0)}
+.calendar-world,.calendar-journey,.road-journey,.star-journey,.origami-garden{backface-visibility:hidden}
+@media(max-width:600px){
+ .storm-sheet{box-shadow:0 4px 7px #29342729,0 1px 0 #b6b5a7}
+ .calendar-ground-shadow{filter:none;background:radial-gradient(ellipse,#4d573f55,transparent 68%)}
+ .calendar-orchid,.garden-bloom-wrap,.garden-leaves{filter:drop-shadow(0 7px 6px #53634335)}
+ .map-sheet{box-shadow:0 8px 0 #9ead98,0 13px 0 #b7c0ac,0 16px 22px #27392c35}
+ .flight-star{filter:drop-shadow(0 0 5px #fce0a3)}
+}
+
+/* Linked camera sets: a real miniature from the next scene is already present
+   in the current one. Match the object, not a generic wipe. */
+.calendar-window{position:absolute;top:3%;left:50%;transform:translateX(-50%);z-index:1;background:#dce2d2;outline:7px solid #f1e8d2;box-shadow:0 0 0 9px #a4ae8f,0 12px 24px #42583c30}
+.calendar-window canvas{width:100%;height:100%;display:block}
+.calendar-window::after{content:"";position:absolute;inset:-7px;pointer-events:none;border:1px solid #fff9e5}
+.calendar-journey,.star-journey{will-change:clip-path,opacity}
+.road-entering .road-top,.road-entering .road-bottom{opacity:0}
+.invite-slide.linked-out,.invite-slide.linked-out .slide-center,.invite-slide.linked-out .paper-cut-decor,.invite-slide.linked-out .pop-upright,.invite-slide.linked-out .pop-foot,.invite-slide.linked-out .pop-floor{animation:none!important}
+.invite-slide.linked-out{transform:translateY(var(--depart-shift,0px)) rotateX(var(--depart-tilt,0deg));opacity:1}
+.invite-slide.linked-rest,.invite-slide.linked-rest .slide-center,.invite-slide.linked-rest .paper-cut-decor,.invite-slide.linked-rest .paper-leaf,.invite-slide.linked-rest .book-spine,.invite-slide.linked-rest .pop-upright,.invite-slide.linked-rest .pop-foot,.invite-slide.linked-rest .pop-floor,.invite-slide.linked-rest .pop-shadow,.invite-slide.linked-rest .date-editorial strong,.invite-slide.linked-rest .family-star-art,.invite-slide.linked-rest .family-slip,.invite-slide.linked-rest .family-island,.invite-slide.linked-rest .miniature-book,.invite-slide.linked-rest .mini-pop img{animation:none!important}
+.invite-slide.matching-stars .star-orbiter,.invite-slide.matching-stars .family-star{animation-play-state:paused!important}
+.invite-slide.matching-stars .family-star{visibility:hidden}
+.invite-slide.folding-to-final{transform-origin:left center;z-index:5}
+.road-journey{transform-origin:center center}
+@media(max-height:550px){.calendar-window{top:3%;left:82%}}
