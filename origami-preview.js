@@ -681,13 +681,87 @@ function paintVillage(ctx,w,h,progress,elapsed){
  // Crossing arrows at the junction, kept visually restrained.
  if(progress<.40){const a=P(785,401,2);ctx.save();ctx.translate(...a);ctx.rotate(-Math.PI*.12+tilt);ctx.font='700 '+Math.max(19,28*zoom)+'px Manrope,sans-serif';ctx.fillStyle='#faf5e2';ctx.textAlign='center';ctx.fillText('↰',0,0);ctx.restore()}
 }
+// Camera enters the desk set, stamps the real Sunday cell, then tilts up
+// into the miniature street. The car remains stationary until the pan ends.
+const calendarJourney=$('calendarJourney'),calendarWorld=$('calendarWorld'),calendarDate24=$('calendarDate24'),calendarStamp=$('calendarStamp'),calendarInk=$('calendarInk'),skipCalendar=$('skipCalendar');
+async function calendarTransition(revealRoad){
+ calendarJourney.hidden=false;calendarWorld.style.transform='none';calendarInk.style.opacity='0';calendarStamp.style.opacity='0';calendarJourney.style.transform='none';skipCalendar.disabled=false;
+ let skipped=false,roadReady=false,stop;
+ const animations=[];
+ const interrupt=new Promise(resolve=>stop=resolve);
+ const skip=()=>{if(skipped)return;skipped=true;stop();};
+ skipCalendar.addEventListener('click',skip);
+ const phase=ms=>Promise.race([delay(ms),interrupt]);
+ const animate=(el,frames,ms)=>{const a=shot(el,frames,ms);animations.push(a);return a};
+ function ready(){if(!roadReady){roadReady=true;revealRoad()}}
+ try {
+   // A new paper set arrives from behind the open invitation.
+   animate(calendarJourney,[{opacity:0,offset:0,easing:ease},{opacity:1,offset:1}],380);
+   const wide=animate(calendarWorld,[
+    {transform:'translate3d(0,19px,0) scale(.90)',offset:0,easing:ease},
+    {transform:'translate3d(0,0,0) scale(1)',offset:1}],720);
+   await phase(980);clearShot(wide);if(skipped)return ready();
+   // Aim at the actual DOM rectangle, so the camera centers the 24th even
+   // on a small phone or when the device rotates.
+   const r=calendarDate24.getBoundingClientRect(),w=innerWidth,h=innerHeight;
+   const zoom=Math.min(5.6,Math.max(3.15,Math.min(w*.46,h*.27)/Math.max(1,r.width)));
+   const tx=(w*.5-r.left-r.width*.5)*zoom;
+   const ty=(h*.5-r.top-r.height*.5)*zoom-h*.025;
+   const view=(s,x,y,angle=0)=>'translate3d('+x+'px,'+y+'px,0) scale('+s+') rotate('+angle+'deg)';
+   const close=view(zoom,tx,ty);
+   const zoomIn=animate(calendarWorld,[
+    {transform:'none',offset:0,easing:'cubic-bezier(.30,.04,.20,1)'},
+    {transform:view(1.52,tx*.25,ty*.25,-.25),offset:.34,easing:'cubic-bezier(.26,.10,.20,1)'},
+    {transform:close,offset:1}],1060);
+   await phase(1060);calendarWorld.style.transform=close;clearShot(zoomIn);if(skipped)return ready();
+   // The physical rubber stamp arrives, makes contact with the paper, then
+   // lifts away to leave a slightly irregular pink ink impression.
+   const press=animate(calendarStamp,[
+    {opacity:0,transform:'translate(-15%,-310%) rotate(-18deg)',offset:0,easing:ease},
+    {opacity:1,transform:'translate(-48%,-161%) rotate(5deg)',offset:.52,easing:'cubic-bezier(.48,.01,.24,1)'},
+    {opacity:1,transform:'translate(-50%,-101%) rotate(0deg)',offset:.84,easing:'cubic-bezier(.12,.65,.17,1)'},
+    {opacity:1,transform:'translate(-50%,-98%) scaleY(.92)',offset:1}],540);
+   await phase(540);if(skipped)return ready();
+   calendarInk.style.opacity='1';rustle();
+   calendarStamp.style.opacity='1';calendarStamp.style.transform='translate(-50%,-98%) scaleY(.92)';clearShot(press);
+   animate(calendarInk,[{opacity:.25,offset:0},{opacity:1,offset:.6},{opacity:.96,offset:1}],170);
+   const impact=animate(calendarWorld,[{transform:close,offset:0},{transform:view(zoom*1.008,tx+1,ty+3,-.11),offset:.35},{transform:close,offset:1}],175);await phase(170);clearShot(impact);if(skipped)return ready();
+   const lift=animate(calendarStamp,[
+    {opacity:1,transform:'translate(-50%,-98%) scaleY(.92)',offset:0,easing:ease},
+    {opacity:1,transform:'translate(-46%,-171%) rotate(-5deg)',offset:.42,easing:ease},
+    {opacity:0,transform:'translate(-10%,-355%) rotate(16deg)',offset:1}],660);
+   await phase(660);calendarStamp.style.opacity='0';clearShot(lift);if(skipped)return ready();
+   await phase(550);if(skipped)return ready();
+   // The camera travels UP: the foreground calendar drops out of the
+   // bottom of frame, uncovering the road set above it without a white flash.
+   ready();
+   const roadPan=animate(roadJourney,[
+    {transform:'translateY(-21%) scale(1.05)',offset:0,easing:'cubic-bezier(.32,.04,.18,1)'},
+    {transform:'translateY(0%) scale(1)',offset:1}],1000);
+   const liftWorld=animate(calendarJourney,[
+    {transform:'translateY(0)',offset:0,easing:'cubic-bezier(.32,.04,.18,1)'},
+    {transform:'translateY(110%)',offset:1}],1000);
+   await phase(1000);clearShot(roadPan);clearShot(liftWorld);
+ }finally{
+   ready();skipCalendar.removeEventListener('click',skip);calendarJourney.hidden=true;
+   animations.forEach(clearShot);calendarJourney.style.transform='';calendarWorld.style.transform='';calendarStamp.style.opacity='0';skipCalendar.disabled=false;
+ }
+}
+
 async function roadTransition(old,next,nextIndex){
- roadJourney.hidden=false;roadJourney.className='road-journey';roadJourney.style.background='';roadCanvas.style.opacity='';roadPaperReveal.style.opacity='';roadProgress.style.width='0';roadTitle.textContent=routeStopNames[0];
+ roadJourney.hidden=true;roadJourney.className='road-journey';roadJourney.style.background='';roadCanvas.style.opacity='';roadPaperReveal.style.opacity='';roadProgress.style.width='0';roadTitle.textContent=routeStopNames[0];
  const ctx=roadCanvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas unavailable');
  const stops=Array.from(roadJourney.querySelectorAll('[data-stop]'));stops.forEach((s,i)=>s.classList.toggle('active',i===0));
  let raf=0,finished=false,lastStop=-1,previousW=0,previousH=0;
- const start=performance.now(),total=6550;
- const intro=shot(roadJourney,[{opacity:0,offset:0,easing:ease},{opacity:1,offset:1}],400);
+ const total=6550;
+ function prepareRoad(){
+    roadJourney.hidden=false;const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.6);
+    roadCanvas.width=Math.round(w*dpr);roadCanvas.height=Math.round(h*dpr);previousW=w;previousH=h;
+    ctx.setTransform(roadCanvas.width/w,0,0,roadCanvas.height/h,0,0);paintVillage(ctx,w,h,0,0);
+ }
+ await calendarTransition(prepareRoad);
+ const start=performance.now();
+ const intro=null;
  await new Promise(resolve=>{
    const finish=()=>{if(finished)return;finished=true;cancelAnimationFrame(raf);skipRoad.removeEventListener('click',finish);resolve()};
    skipRoad.addEventListener('click',finish);
@@ -749,7 +823,7 @@ async function goPaper(nextIndex){
  if(goingBack)old.classList.add('backwards');
  if(!goingBack&&next.id==='eventSlide'&&!reduce()){
    try{await roadTransition(old,next,nextIndex)}catch{
-    roadJourney.hidden=true;old.hidden=true;old.classList.remove('is-leaving','backwards');
+    calendarJourney.hidden=true;roadJourney.hidden=true;old.hidden=true;old.classList.remove('is-leaving','backwards');
     next.hidden=false;next.inert=false;next.classList.add('is-current','pop-reveal');paperIndex=nextIndex;paperBusy=false;updatePaperNav();window.scrollTo(0,0);
    }return;
  }
