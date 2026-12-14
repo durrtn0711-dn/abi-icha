@@ -644,3 +644,19 @@ html,body{max-width:100%;overflow-x:clip}
  .map-sheet{box-shadow:0 8px 0 #9ead98,0 13px 0 #b7c0ac,0 16px 22px #27392c35}
  .flight-star{filter:drop-shadow(0 0 5px #fce0a3)}
 }
+
+/* Linked camera sets: a real miniature from the next scene is already present
+   in the current one. Match the object, not a generic wipe. */
+.calendar-window{position:absolute;top:3%;left:50%;transform:translateX(-50%);z-index:1;background:#dce2d2;outline:7px solid #f1e8d2;box-shadow:0 0 0 9px #a4ae8f,0 12px 24px #42583c30}
+.calendar-window canvas{width:100%;height:100%;display:block}
+.calendar-window::after{content:"";position:absolute;inset:-7px;pointer-events:none;border:1px solid #fff9e5}
+.calendar-journey,.star-journey{will-change:clip-path,opacity}
+.road-entering .road-top,.road-entering .road-bottom{opacity:0}
+.invite-slide.linked-out,.invite-slide.linked-out .slide-center,.invite-slide.linked-out .paper-cut-decor,.invite-slide.linked-out .pop-upright,.invite-slide.linked-out .pop-foot,.invite-slide.linked-out .pop-floor{animation:none!important}
+.invite-slide.linked-out{transform:translateY(var(--depart-shift,0px)) rotateX(var(--depart-tilt,0deg));opacity:1}
+.invite-slide.linked-rest,.invite-slide.linked-rest .slide-center,.invite-slide.linked-rest .paper-cut-decor,.invite-slide.linked-rest .paper-leaf,.invite-slide.linked-rest .book-spine,.invite-slide.linked-rest .pop-upright,.invite-slide.linked-rest .pop-foot,.invite-slide.linked-rest .pop-floor,.invite-slide.linked-rest .pop-shadow,.invite-slide.linked-rest .date-editorial strong,.invite-slide.linked-rest .family-star-art,.invite-slide.linked-rest .family-slip,.invite-slide.linked-rest .family-island,.invite-slide.linked-rest .miniature-book,.invite-slide.linked-rest .mini-pop img{animation:none!important}
+.invite-slide.matching-stars .star-orbiter,.invite-slide.matching-stars .family-star{animation-play-state:paused!important}
+.invite-slide.matching-stars .family-star{visibility:hidden}
+.invite-slide.folding-to-final{transform-origin:left center;z-index:5}
+.road-journey{transform-origin:center center}
+@media(max-height:550px){.calendar-window{top:3%;left:82%}}

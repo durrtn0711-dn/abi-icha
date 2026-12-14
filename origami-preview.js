@@ -69,6 +69,25 @@ function focusOffset(stage,target,scale,shiftY=0){
  return {x:clamp((a.left+a.width*.5-b.left-b.width*.5)*scale,-innerWidth*.48,innerWidth*.48),
  y:clamp((a.top+a.height*.5-b.top-b.height*.5+shiftY)*scale,-innerHeight*.44,innerHeight*.44)};
 }
+function rectPose(r,w,h){return {cx:r.left+r.width/2,cy:r.top+r.height/2,sx:r.width/w,sy:r.height/h}}
+function clipRect(r,pad=0){
+ return 'inset('+Math.max(0,r.top-pad)+'px '+Math.max(0,innerWidth-r.right-pad)+'px '+Math.max(0,innerHeight-r.bottom-pad)+'px '+Math.max(0,r.left-pad)+'px round 3px)';
+}
+function portalReveal(scene,r,ms=1540){
+ const start=clipRect(r,2);
+ return shot(scene,[{clipPath:start,opacity:0,offset:0,easing:'linear'},{clipPath:start,opacity:1,offset:.12,easing:'cubic-bezier(.38,.04,.2,1)'},{clipPath:'inset(0px 0px 0px 0px round 0px)',opacity:1,offset:1}],ms);
+}
+function revealLinkedPage(old,next,nextIndex){
+ old.hidden=true;old.classList.remove('is-leaving','backwards','linked-out');
+ for(const cord of old.querySelectorAll('.pull-cord'))resetCord(cord,old);
+ next.hidden=false;next.inert=true;next.classList.remove('is-incoming','backwards','first-opening','pop-reveal');
+ next.classList.add('is-current','linked-rest');
+ paperIndex=nextIndex;updatePaperNav();window.scrollTo({top:0,behavior:'instant'});
+}
+function finishLinkedPage(next){
+ next.inert=false;paperBusy=false;updatePaperNav();
+ const h=next.querySelector('h2,h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}
+}
 function beginWipe(duration,reverse=false){
  if(reduce())return null;
  cameraWipe.hidden=false;cameraWipe.classList.toggle('reversed',reverse);
@@ -318,7 +337,7 @@ function resetCord(el,slide){
 }
 function resetPaper(){
  stopAutoPull();paperIndex=0;paperBusy=false;bookTurn.hidden=true;bookTurn.className='book-turn';paperBook.classList.remove('cinematic-active');stopForeground();paperSlides.forEach((p,i)=>{
-   p.hidden=i!==0;p.inert=i!==0;p.classList.remove('is-current','is-incoming','is-leaving','backwards','pulling','snapback','first-opening','pop-reveal');
+   p.hidden=i!==0;p.inert=i!==0;p.classList.remove('is-current','is-incoming','is-leaving','backwards','pulling','snapback','first-opening','pop-reveal','linked-rest','linked-out','matching-stars','folding-to-final');
    if(i===0)p.classList.add('is-current','first-opening');
    for(const el of p.querySelectorAll('.pull-cord'))resetCord(el,p);
  });updatePaperNav();
@@ -366,9 +385,11 @@ async function paperBurst(rect){
  shots.push(bg);rustle();
  // Once the cluster has filled the lens, the fold of the first card disappears.
  await atShot(bg,.51,1350);gate.style.visibility='hidden';
+ await atShot(bg,.78,750);
+ const flight=butterflyFlight();
  await Promise.all(shots.map(a=>atShot(a,1,1500)));
  backdrop.style.opacity='1';shots.forEach(clearShot);stormSheets.replaceChildren();stormHero.style.opacity='0';
- await butterflyFlight();
+ await flight;
 }
 // One continuous creased-paper mesh. The same facets fly, fold and flatten.
 const origamiCanvas=$('origamiCanvas'),origamiCtx=origamiCanvas.getContext('2d'),bloom=$('origamiBloom');
@@ -501,7 +522,7 @@ unfoldPaper.addEventListener('click',async()=>{
  // Continue through the very same sheet until it covers the lens.
  await tweenOrigami(680,t=>{const q=sm(t);drawOrigami({x:cx,y:origamiH*.5,r:mix(base,Math.max(origamiW,origamiH)*.7,q),flat:1,flap:0,turn:0,pitch:0,roll:0,shadow:0})});
  gate.style.visibility='';showScene(invite);bundleStage.classList.add('revealing');
- const fade=shot(storm,[{opacity:1,offset:0},{opacity:0,offset:1,easing:ease}],700);
+ const fade=shot(storm,[{opacity:1,offset:0},{opacity:.95,offset:.12,easing:'cubic-bezier(.36,.02,.22,1)'},{opacity:0,offset:1}],1040);
  await atShot(fade,1,700);storm.hidden=true;clearShot(fade);storm.className='paper-storm';bundleStage.hidden=true;bundleStage.className='origami-garden';storm.querySelector('.storm-backdrop').style.opacity='';stormRunning=false;
  await delay(420);changing=false;scheduleAutoPull();$('inviteHeading').focus({preventScroll:true});
 });
@@ -515,9 +536,18 @@ async function starTransition(old,next,nextIndex){
  pins.forEach(pin=>{pin.classList.remove('is-lit');pin.querySelector('.pin-star').style.opacity=''});
  trails.replaceChildren();
  const all=[];
- cameraWipe.classList.add('calendar-turn');const entry=beginWipe(1450);await atShot(entry,.42,620);starJourney.hidden=false;
- const mapIn=shot(sheet,[{opacity:0,transform:'translate3d(0,35%,0) rotateX(50deg) rotateZ(-12deg) scale(.62)',offset:0,easing:'cubic-bezier(.19,.75,.21,1)'},{opacity:1,transform:'translate3d(0,-3%,0) rotateX(-4deg) rotateZ(1deg) scale(1.02)',offset:.72,easing:ease},{opacity:1,transform:'none',offset:1}],880);
- all.push(mapIn);await atShot(mapIn,.72,620);pins.forEach(pin=>pin.classList.add('is-lit'));await Promise.all([atShot(entry,1,700),atShot(mapIn,1,700)]);finishWipe(entry);cameraWipe.classList.remove('calendar-turn');await delay(420);
+ const mapSource=old.querySelector('.pop-location .pop-upright img')||old.querySelector('.pop-location')||old;
+ const origin=mapSource.getBoundingClientRect();
+ starJourney.hidden=false;sheet.style.opacity='1';
+ const r=sheet.getBoundingClientRect(),sx=origin.width/r.width,sy=origin.height/r.height;
+ const moveX=origin.left+origin.width/2-r.left-r.width/2,moveY=origin.top+origin.height/2-r.top-r.height/2;
+ const aperture=portalReveal(starJourney,origin,1550);
+ const mapIn=shot(sheet,[
+  {opacity:1,transform:'translate3d('+moveX+'px,'+moveY+'px,0) scale('+sx+','+sy+') rotateX(0deg)',offset:0,easing:'cubic-bezier(.34,.03,.2,1)'},
+  {opacity:1,transform:'translate3d(0,0,0) scale(1,1) rotateX(0deg)',offset:1}
+ ],1550);
+ all.push(mapIn);await Promise.all([atShot(aperture,1,1550),atShot(mapIn,1,1550)]);clearShot(aperture);
+ pins.forEach(pin=>pin.classList.add('is-lit'));await delay(780);
  const viewportW=innerWidth,viewportH=innerHeight;
  const centerOf=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width*.5,y:r.top+r.height*.5}};
  const pp=pins.map(pin=>centerOf(pin.querySelector('.pin-star')));
@@ -546,23 +576,28 @@ async function starTransition(old,next,nextIndex){
    return shot(el,frames,1380);
  });
  fly.forEach(clearShot);all.push(...orbit);
- await delay(850);
- const revealMotion=shot(reveal,[
-  {opacity:0,transform:'translate3d(0,-12%,0) rotateZ(-18deg) scale(.02)',offset:0,easing:'cubic-bezier(.2,.75,.2,1)'},
-  {opacity:1,transform:'translate3d(0,-12%,0) rotateZ(-6deg) scale(.77)',offset:.34,easing:ease},
-  {opacity:1,transform:'none',offset:.48,easing:ease},
-  {opacity:1,transform:'none',offset:.59,easing:'cubic-bezier(.33,.02,.2,1)'},
-  {opacity:0,transform:'translate3d(0,-72%,0) rotateZ(8deg) rotateX(-32deg) scale(1.12)',offset:1}
- ],1280);
- all.push(revealMotion);
- await atShot(revealMotion,.52,610);
- // The expanding star-paper covers the frame while the sky is removed.
- starJourney.style.background='transparent';clearShot(skyShot);sky.style.opacity='0';orbit.forEach(clearShot);
- old.hidden=true;old.classList.remove('is-leaving','backwards');for(const cord of old.querySelectorAll('.pull-cord'))resetCord(cord,old);
- next.hidden=false;next.classList.remove('is-incoming','backwards','first-opening');next.classList.add('is-current','pop-reveal');
- paperIndex=nextIndex;updatePaperNav();window.scrollTo({top:0,behavior:'instant'});
- await atShot(revealMotion,1,680);starJourney.hidden=true;starJourney.style.background='';sky.style.opacity='';all.forEach(clearShot);trails.replaceChildren();
- next.inert=false;paperBusy=false;updatePaperNav();next.querySelector('h3').setAttribute('tabindex','-1');next.querySelector('h3').focus({preventScroll:true});
+ await delay(780);
+ // The two flying stars themselves become the two stars printed on the
+ // family page. The sky dissolves behind them instead of cutting to a sheet.
+ next.classList.add('matching-stars');revealLinkedPage(old,next,nextIndex);
+ const targetStars=Array.from(next.querySelectorAll('.family-star'));
+ const from=stars.map(el=>getComputedStyle(el).transform);
+ const aims=targetStars.map(el=>el.getBoundingClientRect());
+ starJourney.style.background='transparent';clearShot(skyShot);sky.style.opacity='1';
+ const skyFade=shot(sky,[{opacity:1,offset:0,easing:'cubic-bezier(.38,.04,.2,1)'},{opacity:0,offset:1}],1500);
+ const land=stars.map((el,i)=>{
+   const t=aims[i],mat=new DOMMatrixReadOnly(from[i]==='none'?undefined:from[i]);
+   const angle=Math.atan2(mat.b,mat.a)*180/Math.PI,scale=Math.hypot(mat.a,mat.b);
+   const endX=t.left+t.width/2-20,endY=t.top+t.height/2-20;
+   const first='translate3d('+mat.e+'px,'+mat.f+'px,0) rotate('+angle+'deg) scale('+scale+')';
+   const last='translate3d('+endX+'px,'+endY+'px,0) rotate(0deg) scale('+(t.width/40)+')';
+   const anim=shot(el,[{opacity:1,transform:first,offset:0,easing:'cubic-bezier(.34,.03,.2,1)'},{opacity:1,transform:last,offset:.91},{opacity:1,transform:last,offset:1}],1500);
+   clearShot(orbit[i]);return anim;
+ });
+ await Promise.all([atShot(skyFade,1,1500),...land.map(a=>atShot(a,1,1500))]);
+ starJourney.hidden=true;next.classList.remove('matching-stars');starJourney.style.background='';sheet.style.opacity='';sky.style.opacity='';
+ all.forEach(clearShot);land.forEach(clearShot);clearShot(skyFade);trails.replaceChildren();finishLinkedPage(next);
+
 }
 
 // Interactive paper-cut journey. Road and buildings are a stylised route, not GPS.
@@ -764,9 +799,11 @@ function paintVillage(ctx,w,h,progress,elapsed){
 // Camera enters the desk set, stamps the real Sunday cell, then tilts up
 // into the miniature street. The car remains stationary until the pan ends.
 const calendarJourney=$('calendarJourney'),calendarWorld=$('calendarWorld'),calendarDate24=$('calendarDate24'),calendarStamp=$('calendarStamp'),calendarInk=$('calendarInk'),skipCalendar=$('skipCalendar');
-async function calendarTransition(revealRoad){
+async function calendarTransition(old,revealRoad){
  calendarJourney.hidden=true;calendarWorld.style.transform='none';calendarInk.style.opacity='0';calendarStamp.style.opacity='0';calendarJourney.style.transform='none';skipCalendar.disabled=false;
  let skipped=false,roadReady=false,stop,entryWipe=null;
+ const calendarWindow=$('calendarWindow'),windowRoad=$('windowRoad');
+ const view=(s,x,y,angle=0)=>'translate3d('+x+'px,'+y+'px,0) scale('+s+') rotate('+angle+'deg)';
  const calendarSet=$('calendarSet'),deskCalendar=calendarSet.querySelector('.desk-calendar'),backstand=calendarSet.querySelector('.calendar-backstand');
  const animations=[];
  const interrupt=new Promise(resolve=>stop=resolve);
@@ -777,40 +814,39 @@ async function calendarTransition(revealRoad){
  const animate=(el,frames,ms)=>{const a=shot(el,frames,ms);animations.push(a);return a};
  function ready(){if(!roadReady){roadReady=true;revealRoad()}}
  try {
-   // The existing page crosses the lens as a physical sheet. Behind it,
-   // the desk calendar rises off the paper surface and unfolds on its hinge.
-   cameraWipe.classList.add('calendar-turn');
-   const oldCamera=cameraTrack(paperBook,[[0,1,0,0,0,0,0],[1,1.42,-12,44,13,-8,-4]],640);animations.push(oldCamera);
-   entryWipe=beginWipe(1540);
-   await motion(entryWipe,.42,630);
-   calendarJourney.hidden=false;
-   calendarWorld.style.transform='translate3d(0,0,0) scale(1)';
-   animate(calendarWorld,[
-    {transform:'translate3d(0,38px,0) scale(.88)',offset:0,easing:'cubic-bezier(.16,.70,.21,1)'},
-    {transform:'translate3d(0,0,0) scale(1)',offset:1}
-   ],1180);
-   animate(deskCalendar,[
-    {transform:'perspective(950px) rotateX(76deg) rotateY(-4deg)',offset:0,easing:'cubic-bezier(.2,.72,.2,1)'},
-    {transform:'perspective(950px) rotateX(-3deg) rotateY(-4deg)',offset:.83,easing:'cubic-bezier(.24,.65,.3,1)'},
-    {transform:'rotateX(2deg) rotateY(-4deg)',offset:1}
-   ],1150);
-   animate(backstand,[
-    {transform:'scaleX(.12) skewY(-15deg)',offset:0,easing:ease},
-    {transform:'scaleX(1) skewY(0deg)',offset:1}
-   ],1050);
-   await motion(entryWipe,1,920);finishWipe(entryWipe);entryWipe=null;cameraWipe.classList.remove('calendar-turn');
-   clearShot(oldCamera);if(skipped)return ready();
-   await phase(280);if(skipped)return ready();
-   animations.forEach(clearShot);animations.length=0;
-   calendarWorld.style.transform='none';
-   await phase(260);if(skipped)return ready();
+   // This little postcard is the actual first rendered frame of the road.
+   // It will be the next camera destination, rather than a separate scene.
+   ready();
+   const w=innerWidth,h=innerHeight;
+   const origin=(old.querySelector('.date-stamp span')||old).getBoundingClientRect();
+   calendarJourney.hidden=false;calendarWorld.style.transform='none';
+   // Fit precisely above the desk calendar, avoiding an occluded bottom edge
+   // when the camera reaches the postcard. Match the street's aspect ratio.
+   const freeHeight=Math.max(h*.115,calendarSet.getBoundingClientRect().top-h*.03-24);
+   const postcardWidth=Math.min(w*.33,220,freeHeight*w/h);
+   calendarWindow.style.width=postcardWidth+'px';calendarWindow.style.height=(postcardWidth*h/w)+'px';
+   windowRoad.width=roadCanvas.width;windowRoad.height=roadCanvas.height;
+   windowRoad.getContext('2d').drawImage(roadCanvas,0,0);
+   const dateText=calendarDate24.querySelector('span').getBoundingClientRect();
+   const scale=origin.height/Math.max(1,dateText.height);
+   const entryX=origin.left+origin.width/2-(w/2+(dateText.left+dateText.width/2-w/2)*scale);
+   const entryY=origin.top+origin.height/2-(h/2+(dateText.top+dateText.height/2-h/2)*scale);
+   const startView=view(scale,entryX,entryY);
+   const aperture=portalReveal(calendarJourney,origin,1580);
+   const approach=animate(calendarWorld,[
+    {transform:startView,offset:0,easing:'cubic-bezier(.34,.03,.20,1)'},
+    {transform:view(1,0,0),offset:1}
+   ],1580);
+   await Promise.all([motion(aperture,1,1580),motion(approach,1,1580)]);
+   calendarWorld.style.transform='none';clearShot(aperture);clearShot(approach);
+   if(skipped)return;
+   await phase(430);if(skipped)return;
    // Aim at the actual DOM rectangle, so the camera centers the 24th even
    // on a small phone or when the device rotates.
-   const r=calendarDate24.getBoundingClientRect(),w=innerWidth,h=innerHeight;
+   const r=calendarDate24.getBoundingClientRect();
    const zoom=Math.min(5.6,Math.max(3.15,Math.min(w*.46,h*.27)/Math.max(1,r.width)));
    const tx=(w*.5-r.left-r.width*.5)*zoom;
    const ty=(h*.5-r.top-r.height*.5)*zoom-h*.025;
-   const view=(s,x,y,angle=0)=>'translate3d('+x+'px,'+y+'px,0) scale('+s+') rotate('+angle+'deg)';
    const close=view(zoom,tx,ty);
    const zoomIn=animate(calendarWorld,[
     {transform:'translate3d(0px,0px,0) scale(1) rotate(0deg)',offset:0,easing:'cubic-bezier(.37,.05,.20,1)'},
@@ -834,25 +870,27 @@ async function calendarTransition(revealRoad){
     {opacity:0,transform:'translate(-10%,-355%) rotate(16deg)',offset:1}],660);
    await motion(lift,1,660);calendarStamp.style.opacity='0';clearShot(lift);if(skipped)return ready();
    await phase(550);if(skipped)return ready();
-   // Begin the ascent with a small pull-back from the date. The street
-   // and calendar then share the same vertical sweep; their edges meet.
-   const rise=animate(calendarWorld,[
-    {transform:close,offset:0,easing:'cubic-bezier(.30,.04,.23,1)'},
-    {transform:view(zoom*.85,tx*.85,ty*.85+innerHeight*.10),offset:1}
-   ],340);
-   await motion(rise,1,340);if(skipped)return ready();
-   ready();
-   const panEase='cubic-bezier(.45,.05,.24,1)';
-   const roadPan=animate(roadJourney,[
-    {transform:'translate3d(0,-100%,0)',offset:0,easing:panEase},
-    {transform:'translate3d(0,0%,0)',offset:1}],1280);
-   const liftWorld=animate(calendarJourney,[
-    {transform:'translate3d(0,0%,0)',offset:0,easing:panEase},
-    {transform:'translate3d(0,100%,0)',offset:1}],1280);
-   await motion(liftWorld,1,1280);
-   calendarJourney.hidden=true;clearShot(roadPan);clearShot(liftWorld);clearShot(rise);
+   // Camera lifts from the stamped date and moves into the actual postcard.
+   // Its raster matches the initial canvas frame pixel-for-pixel.
+   calendarWorld.style.transform='none';
+   const poster=windowRoad.getBoundingClientRect();
+   const z=Math.max(w/poster.width,h/poster.height);
+   const px=(w/2-poster.left-poster.width/2)*z,py=(h/2-poster.top-poster.height/2)*z;
+   calendarWorld.style.transform=close;
+   const travel=track(calendarWorld,[
+    [0,zoom,tx,ty,0],
+    [.43,1.02,0,12,0],
+    [.68,1.52,px*.28,py*.38,0],
+    [1,z,px,py,0]
+   ],2400,view);
+   animations.push(travel);
+   await motion(travel,1,2400);
+   // No dissolve: at the last frame the postcard is the full-size street.
+   roadJourney.classList.add('road-entering');roadJourney.hidden=false;
+   calendarJourney.hidden=true;clearShot(travel);
+
  }finally{
-   ready();skipCalendar.removeEventListener('click',skip);calendarJourney.hidden=true;if(entryWipe)finishWipe(entryWipe);cameraWipe.classList.remove('calendar-turn');
+   ready();roadJourney.classList.add('road-entering');roadJourney.hidden=false;skipCalendar.removeEventListener('click',skip);calendarJourney.hidden=true;if(entryWipe)finishWipe(entryWipe);cameraWipe.classList.remove('calendar-turn');
    animations.forEach(clearShot);calendarJourney.style.transform='';calendarWorld.style.transform='';calendarStamp.style.opacity='0';skipCalendar.disabled=false;
  }
 }
@@ -864,11 +902,14 @@ async function roadTransition(old,next,nextIndex){
  let raf=0,finished=false,lastStop=-1,previousW=0,previousH=0;
  const total=6550;
  function prepareRoad(){
-    roadJourney.hidden=false;const w=innerWidth,h=innerHeight,dpr=canvasScale();
+    const w=innerWidth,h=innerHeight,dpr=canvasScale();
     roadCanvas.width=Math.round(w*dpr);roadCanvas.height=Math.round(h*dpr);previousW=w;previousH=h;
     ctx.setTransform(roadCanvas.width/w,0,0,roadCanvas.height/h,0,0);paintVillage(ctx,w,h,0,0);
  }
- await calendarTransition(prepareRoad);
+ await calendarTransition(old,prepareRoad);
+ const revealUI=shot(roadJourney.querySelector('.road-top'),[{opacity:0,offset:0,easing:ease},{opacity:1,offset:1}],620);
+ const revealBottom=shot(roadJourney.querySelector('.road-bottom'),[{opacity:0,offset:0,easing:ease},{opacity:1,offset:1}],620);
+ roadJourney.classList.remove('road-entering');
  const clock=frameClock();
  let titleAnim=null,titleVersion=0;
  const intro=null;
@@ -896,21 +937,20 @@ async function roadTransition(old,next,nextIndex){
    };
    raf=requestAnimationFrame(tick);
  });
- clearShot(titleAnim);roadJourney.classList.add('is-arriving');const reveal=shot(roadPaperReveal,[
-   {opacity:0,transform:'translate(0,-6%) rotateZ(-15deg) scale(.03)',offset:0,easing:'cubic-bezier(.18,.75,.21,1)'},
-   {opacity:1,transform:'translate(0,-6%) rotateZ(-5deg) scale(.88)',offset:.37,easing:ease},
-   {opacity:1,transform:'none',offset:.51,easing:ease},
-   {opacity:1,transform:'none',offset:.59,easing:'cubic-bezier(.36,.04,.20,1)'},
-   {opacity:0,transform:'translate(-10%,-78%) rotateZ(9deg) rotateX(15deg) scale(1.1)',offset:1}],1220);
- await atShot(reveal,.52,630);
- roadCanvas.style.opacity='0';roadJourney.style.background='transparent';clearShot(intro);
- old.hidden=true;old.classList.remove('is-leaving','backwards');
- for(const cord of old.querySelectorAll('.pull-cord'))resetCord(cord,old);
- next.hidden=false;next.classList.remove('is-incoming','backwards','first-opening');next.classList.add('is-current','pop-reveal');
- paperIndex=nextIndex;updatePaperNav();window.scrollTo({top:0,behavior:'instant'});
- await atShot(reveal,1,610);
- roadJourney.hidden=true;clearShot(reveal);roadJourney.style.background='';roadCanvas.style.opacity='';
- next.inert=false;paperBusy=false;updatePaperNav();const head=next.querySelector('h3');if(head){head.setAttribute('tabindex','-1');head.focus({preventScroll:true})}
+ clearShot(titleAnim);clearShot(revealUI);clearShot(revealBottom);roadJourney.classList.add('is-arriving');
+ revealLinkedPage(old,next,nextIndex);
+ const target=next.querySelector('.pop-location .pop-upright img')||next.querySelector('.pop-location')||next;
+ const r=target.getBoundingClientRect(),p=rectPose(r,innerWidth,innerHeight),miniScale=Math.min(p.sx,p.sy);
+ // Pull back from the street: it becomes a miniature paper map on the actual
+ // location page. The page remains visible around the shrinking street.
+ const pullBack=shot(roadJourney,[
+  {transform:'translate3d(0,0,0) scale(1,1)',opacity:1,offset:0,easing:'cubic-bezier(.35,.04,.2,1)'},
+  {transform:'translate3d('+(p.cx-innerWidth/2)+'px,'+(p.cy-innerHeight/2)+'px,0) scale('+miniScale+','+miniScale+')',opacity:1,offset:.82,easing:'linear'},
+  {transform:'translate3d('+(p.cx-innerWidth/2)+'px,'+(p.cy-innerHeight/2)+'px,0) scale('+miniScale+','+miniScale+')',opacity:0,offset:1}
+ ],1850);
+ await atShot(pullBack,1,1850);roadJourney.hidden=true;clearShot(pullBack);roadJourney.style.background='';roadCanvas.style.opacity='';
+ finishLinkedPage(next);
+
 }
 
 function openBook(){
@@ -922,6 +962,20 @@ function openBook(){
  const layers=planeMotion(paperSlides[0],true,1,1550);
  atShot(camera,1,1700).then(()=>{bookTurn.hidden=true;bookTurn.className='book-turn';clearShot(camera);layers.forEach(clearShot);stopForeground();paperBook.classList.remove('cinematic-active');paperBusy=false;updatePaperNav()});
 }
+async function foldToClosing(old,next,nextIndex){
+ old.classList.add('linked-out','folding-to-final');old.inert=true;
+ next.hidden=false;next.inert=true;next.classList.remove('pop-reveal','first-opening','backwards');next.classList.add('is-current','linked-rest');
+ const outgoing=shot(old,[
+  {transform:getComputedStyle(old).transform,opacity:1,offset:0,easing:'cubic-bezier(.36,.04,.2,1)'},
+  {transform:'perspective(1400px) rotateY(-87deg) translateZ(0px)',opacity:1,offset:.82},
+  {transform:'perspective(1400px) rotateY(-94deg) translateZ(0px)',opacity:0,offset:1}
+ ],1780);
+ const incoming=shot(next,[{transform:'scale(.965)',offset:0,easing:ease},{transform:'scale(1)',offset:1}],1780);
+ const miniature=next.querySelector('.miniature-book');
+ const unfold=shot(miniature,[{transform:'rotateX(53deg) rotate(-3deg) scale(.91)',offset:0,easing:'cubic-bezier(.3,.04,.2,1)'},{transform:'rotateX(28deg) rotate(-3deg) scale(1)',offset:1}],1780);
+ await Promise.all([atShot(outgoing,1,1780),atShot(incoming,1,1780),atShot(unfold,1,1780)]);
+ old.classList.remove('folding-to-final');revealLinkedPage(old,next,nextIndex);clearShot(outgoing);clearShot(incoming);clearShot(unfold);finishLinkedPage(next);launchBird();
+}
 async function goPaper(nextIndex){
  if(paperBusy||changing||nextIndex<0||nextIndex>=paperSlides.length||nextIndex===paperIndex||current!==invite)return;
  stopAutoPull();paperBusy=true;updatePaperNav();rustle();
@@ -930,21 +984,24 @@ async function goPaper(nextIndex){
  const focus=old.querySelector('.cord-eyelet')||old.querySelector('.pop-up-object,.miniature-set')||old;
  const anchor=focusOffset(paperBook,focus,1.72);
  const fromScroll=scrollY;
- old.classList.remove('is-current','pulling','snapback','first-opening','pop-reveal');old.classList.add('is-leaving');old.inert=true;
+ old.classList.remove('is-current','pulling','snapback','first-opening','pop-reveal');old.classList.add('is-leaving');
+ if(!goingBack&&!reduce())old.classList.add('linked-out');else old.classList.remove('linked-out','linked-rest');
+ next.classList.remove('linked-rest','matching-stars','linked-out');old.inert=true;
  next.inert=true;
  if(goingBack)old.classList.add('backwards');
  if(!goingBack&&next.id==='eventSlide'&&!reduce()){
    try{await roadTransition(old,next,nextIndex)}catch{
-    calendarJourney.hidden=true;roadJourney.hidden=true;old.hidden=true;old.classList.remove('is-leaving','backwards');
+    calendarJourney.hidden=true;roadJourney.hidden=true;old.hidden=true;old.classList.remove('is-leaving','backwards','linked-out');
     next.hidden=false;next.inert=false;next.classList.add('is-current','pop-reveal');paperIndex=nextIndex;paperBusy=false;updatePaperNav();window.scrollTo(0,0);
    }return;
  }
  if(!goingBack&&next.id==='familySlide'&&!reduce()){
    try{await starTransition(old,next,nextIndex)}catch{
-    starJourney.hidden=true;cameraWipe.hidden=true;cameraWipe.classList.remove('calendar-turn');old.hidden=true;old.classList.remove('is-leaving','backwards');
+    starJourney.hidden=true;cameraWipe.hidden=true;cameraWipe.classList.remove('calendar-turn');old.hidden=true;old.classList.remove('is-leaving','backwards','linked-out');next.classList.remove('matching-stars');
     next.hidden=false;next.inert=false;next.classList.add('is-current','pop-reveal');paperIndex=nextIndex;paperBusy=false;updatePaperNav();window.scrollTo(0,0);
    }return;
  }
+ if(!goingBack&&closing&&!reduce()){await foldToClosing(old,next,nextIndex);return;}
  let camera=null,wipe=null,oldLayers=[],newLayers=[];
  if(!reduce()){
    paperBook.classList.add('cinematic-active');startForeground(goingBack);
