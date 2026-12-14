@@ -3,17 +3,64 @@ const $=id=>document.getElementById(id);
 const welcome=$('welcome'),story=$('story'),gate=$('envelopeScreen'),invite=$('invitation'),film=$('film'),play=$('play'),help=$('playHelp'),sound=$('sound'),soundLabel=$('soundLabel'),envelope=$('envelope'),openEnvelope=$('openEnvelope'),inviteMusic=$('inviteMusic');
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let current=gate,changing=false,opening=false,soundOn=true,soundChosen=false,audio=null,master=null,birdTimer=null,birdNotes=[];
-const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+// Render-clock delays only advance on displayed frames; a sleeping tab never
+// completes a scene behind the guest's back.
+let visibilityEpoch=0;
+const delay=ms=>new Promise(resolve=>{let elapsed=0,last=null,epoch=visibilityEpoch;
+ const step=now=>{if(epoch!==visibilityEpoch){last=null;epoch=visibilityEpoch}
+  if(last!==null)elapsed+=Math.max(0,now-last);last=now;
+  if(elapsed>=ms)resolve();else requestAnimationFrame(step)};
+ requestAnimationFrame(step);
+});
 // A compositor-driven camera rig. Each paper set has independent rear, middle
 // and foreground motion; the sheet crossing the lens conceals the set change.
 const cameraWipe=$('cameraWipe'),wipeSheet=cameraWipe.querySelector('.wipe-paper'),cinemaForeground=$('cinemaForeground');
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const ease='cubic-bezier(.22,.72,.22,1)';
+const activeShots=new Set(),pausedShots=new Set();
 function shot(el,frames,duration){
  if(reduce()||!el||!el.animate)return null;
- return el.animate(frames,{duration,fill:'both',easing:'linear'});
+ const a=el.animate(frames,{duration,fill:'both',easing:'linear'});activeShots.add(a);
+ if(document.hidden){a.pause();pausedShots.add(a)}return a;
 }
-function clearShot(a){if(a)try{a.cancel()}catch{}}
+function clearShot(a){if(a){activeShots.delete(a);pausedShots.delete(a);try{a.cancel()}catch{}}}
+function atShot(a,fraction=1,fallback=0){
+ if(!a)return delay(fallback);
+ if(fraction>=1&&a.finished)return a.finished.catch(()=>{}).then(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+ const goal=Number(a.effect.getTiming().duration)*fraction;
+ return new Promise(resolve=>{const frame=()=>{
+  if(a.playState==='idle'||a.playState==='finished'||(Number(a.currentTime)||0)>=goal){resolve();return}
+  requestAnimationFrame(frame)};requestAnimationFrame(frame)});
+}
+document.addEventListener('visibilitychange',()=>{
+ visibilityEpoch++;document.documentElement.classList.toggle('motion-paused',document.hidden);
+ if(document.hidden){for(const a of activeShots)if(a.playState==='running'||a.playState==='pending'){a.pause();pausedShots.add(a)}}
+ else{for(const a of pausedShots)if(activeShots.has(a)&&a.playState==='paused')a.play();pausedShots.clear()}
+});
+// Monotonic cubic interpolation: velocity continues through intermediate keys
+// and eases to zero only at true turns/endpoints. No jerky per-segment stops.
+function curvePoint(points,t){
+ let j=0;while(j<points.length-2&&t>points[j+1][0])j++;
+ const a=points[j],b=points[j+1],dt=b[0]-a[0],u=clamp((t-a[0])/dt,0,1),u2=u*u,u3=u2*u;
+ const slope=(k,col)=>{
+   if(k===0||k===points.length-1)return 0;
+   const p=points[k-1],q=points[k],r=points[k+1],l=(q[col]-p[col])/(q[0]-p[0]),n=(r[col]-q[col])/(r[0]-q[0]);
+   return l*n<=0?0:2*l*n/(l+n);
+ };
+ return a.slice(1).map((v,i)=>(2*u3-3*u2+1)*v+(u3-2*u2+u)*dt*slope(j,i+1)+(-2*u3+3*u2)*b[i+1]+(u3-u2)*dt*slope(j+1,i+1));
+}
+function track(el,points,duration,pose){
+ const n=Math.max(24,Math.ceil(duration/22)),frames=[];
+ for(let i=0;i<=n;i++){const t=i/n;frames.push({offset:t,transform:pose(...curvePoint(points,t))})}
+ return shot(el,frames,duration);
+}
+function cameraTrack(el,points,duration){return track(el,points,duration,cameraPose)}
+// Cap resolution before a scene begins rather than changing image quality mid-flight.
+const canvasScale=()=>Math.min(devicePixelRatio||1,innerWidth*innerHeight>900000?1.15:(navigator.hardwareConcurrency||6)<=4?1.15:1.45);
+function frameClock(){let last=null,elapsed=0,epoch=visibilityEpoch;return now=>{
+ if(epoch!==visibilityEpoch){epoch=visibilityEpoch;last=null}
+ if(last!==null)elapsed+=Math.min(34,Math.max(0,now-last));last=now;return elapsed;
+}}
 function cameraPose(scale=1,x=0,y=0,pitch=0,yaw=0,roll=0){
  return 'perspective(1100px) translate3d('+x+'px,'+y+'px,0) rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+roll+'deg) scale('+scale+')';
 }
@@ -26,14 +73,14 @@ function beginWipe(duration,reverse=false){
  if(reduce())return null;
  cameraWipe.hidden=false;cameraWipe.classList.toggle('reversed',reverse);
  const dir=reverse?-1:1;
- return shot(wipeSheet,[
-  {transform:'translate3d('+(dir*120)+'%,'+(-dir*10)+'%,0) rotateZ('+(-dir*13)+'deg) rotateY('+(-dir*23)+'deg)',offset:0,easing:'linear'},
-  {transform:'translate3d('+(dir*120)+'%,'+(-dir*10)+'%,0) rotateZ('+(-dir*13)+'deg) rotateY('+(-dir*23)+'deg)',offset:.18,easing:'cubic-bezier(.38,.02,.3,1)'},
-  {transform:'translate3d(0%,0%,0) rotateZ('+(-dir*5)+'deg) rotateY(0deg)',offset:.40,easing:'linear'},
-  {transform:'translate3d(0%,0%,0) rotateZ('+(dir*5)+'deg) rotateY(0deg)',offset:.53,easing:'cubic-bezier(.32,.04,.22,1)'},
-  {transform:'translate3d('+(-dir*121)+'%,'+(dir*12)+'%,0) rotateZ('+(dir*14)+'deg) rotateY('+(dir*20)+'deg)',offset:.82,easing:'linear'},
-  {transform:'translate3d('+(-dir*125)+'%,'+(dir*12)+'%,0) rotateZ('+(dir*14)+'deg)',offset:1}
- ],duration);
+ return track(wipeSheet,[
+  [0,dir*120,-dir*10,-dir*13,-dir*23],
+  [.13,dir*120,-dir*10,-dir*13,-dir*23],
+  [.40,0,0,-dir*5,0],
+  [.55,0,0,dir*5,0],
+  [.87,-dir*125,dir*12,dir*14,dir*20],
+  [1,-dir*125,dir*12,dir*14,dir*20]
+ ],duration,(x,y,z,ry)=>'translate3d('+x+'%,'+y+'%,0) rotateZ('+z+'deg) rotateY('+ry+'deg)');
 }
 function finishWipe(a){cameraWipe.hidden=true;clearShot(a);}
 function startForeground(reverse=false,first=false){
@@ -137,11 +184,11 @@ async function move(to){
   const oldCard=previous.querySelector('.welcome-paper,.letter-stage,.player,.slide-center');
   const departure=shot(oldCard,[{transform:cameraPose(),offset:0,easing:ease},{transform:cameraPose(1.56,-18,10,6,-12,-5),offset:1}],550);
   const wipe=beginWipe(1200,to===welcome);
-  await delay(490);
+  await atShot(wipe,.43,490);
   showScene(to);clearShot(departure);
   const card=to.querySelector('.welcome-paper,.letter-stage');
   const arrival=shot(card,[{transform:cameraPose(1.27,24,-8,-7,12,4),offset:0,easing:ease},{transform:cameraPose(.975,-4,1,0,-1,-.4),offset:.8,easing:ease},{transform:cameraPose(),offset:1}],710);
-  await delay(710);clearShot(arrival);finishWipe(wipe);changing=false;
+  await Promise.all([atShot(arrival,1,710),atShot(wipe,1,710)]);clearShot(arrival);finishWipe(wipe);changing=false;
  }else{
   previous.classList.add('exit');await delay(400);showScene(to);changing=false;
  }
@@ -175,9 +222,9 @@ openEnvelope.addEventListener('click',async()=>{
  gate.classList.add('cinematic-active');changing=true;
  const stage=gate.querySelector('.letter-stage'),seal=envelope.querySelector('.wax-seal'),letter=envelope.querySelector('.letter-preview');
  const close=focusOffset(stage,seal,1.35);
- const camera=shot(stage,[{transform:cameraPose(),offset:0,easing:ease},{transform:cameraPose(1.35,close.x,close.y,2,-10,-5),offset:.31,easing:ease},{transform:cameraPose(1.10,0,12,-2,4,0),offset:.78,easing:ease},{transform:cameraPose(),offset:1}],1600);
+ const camera=cameraTrack(stage,[[0,1,0,0,0,0,0],[.31,1.35,close.x,close.y,2,-10,-5],[.78,1.10,0,12,-2,4,0],[1,1,0,0,0,0,0]],1800);
  await delay(350);rustle();envelope.classList.add('opening');
- await delay(1720);clearShot(camera);
+ await atShot(camera,1,1720);clearShot(camera);await delay(240);
  // Let guests read Abi & Icha and 24.01.2027 on the card before take-off.
  await delay(450);
  const r=letter.getBoundingClientRect();const launch=paperBurst(r).catch(()=>{storm.hidden=true;stormRunning=false;gate.style.visibility='';showScene(invite);changing=false;scheduleAutoPull();});
@@ -318,8 +365,8 @@ async function paperBurst(rect){
  const bg=shot(backdrop,[{opacity:0,offset:0},{opacity:0,offset:.36},{opacity:1,offset:.49},{opacity:1,offset:1}],2700);
  shots.push(bg);rustle();
  // Once the cluster has filled the lens, the fold of the first card disappears.
- await delay(1350);gate.style.visibility='hidden';
- await delay(1140);
+ await atShot(bg,.51,1350);gate.style.visibility='hidden';
+ await Promise.all(shots.map(a=>atShot(a,1,1500)));
  backdrop.style.opacity='1';shots.forEach(clearShot);stormSheets.replaceChildren();stormHero.style.opacity='0';
  await butterflyFlight();
 }
@@ -340,7 +387,7 @@ for(let i=0;i<96*96;i++){let g=grain.data,k=i*4,r=safeRandom(i+21);g[k]=g[k+1]=g
 grainCtx.putImageData(grain,0,0);
 const grainPattern=origamiCtx.createPattern(paperGrainCanvas,'repeat');
 function resizeOrigami(){
- const r=bundleStage.getBoundingClientRect();origamiW=r.width||innerWidth;origamiH=r.height||innerHeight;origamiDpr=Math.min(2,devicePixelRatio||1);
+ const r=bundleStage.getBoundingClientRect();origamiW=r.width||innerWidth;origamiH=r.height||innerHeight;origamiDpr=canvasScale();
  const w=Math.round(origamiW*origamiDpr),h=Math.round(origamiH*origamiDpr);
  if(origamiCanvas.width!==w||origamiCanvas.height!==h){origamiCanvas.width=w;origamiCanvas.height=h}
  origamiCtx.setTransform(origamiDpr,0,0,origamiDpr,0,0);
@@ -369,7 +416,7 @@ function drawOrigami(p){
  let vertices=rawRing.map(point);const c=point(center);
  const trace=pts=>{ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let j=1;j<pts.length;j++)ctx.lineTo(pts[j].x,pts[j].y);ctx.closePath()};
  // Project a soft paper shadow onto the flower or garden behind the folded sheet.
- if(flat<.92){ctx.save();ctx.globalAlpha=.19*(1-flat)*(p.shadow??1);ctx.shadowColor='#5b674b';ctx.shadowBlur=Math.max(5,p.r*.10);ctx.shadowOffsetX=p.r*.065;ctx.shadowOffsetY=p.r*.14;trace(vertices);ctx.fillStyle='#4c5c40';ctx.fill();ctx.restore();}
+ if(flat<.92){ctx.save();ctx.globalAlpha=.19*(1-flat)*(p.shadow??1);ctx.shadowColor='#5b674b';ctx.shadowBlur=Math.min(8,Math.max(4,p.r*.055));ctx.shadowOffsetX=p.r*.065;ctx.shadowOffsetY=p.r*.14;trace(vertices);ctx.fillStyle='#4c5c40';ctx.fill();ctx.restore();}
  // Each triangular panel has a narrow raised interior crease. The triangulation
  // stays connected as the outer wing corners are opened into a flat square.
  const faces=[];
@@ -394,7 +441,7 @@ function drawOrigami(p){
   trace(f.pts);ctx.fillStyle=grad;ctx.fill();
   ctx.strokeStyle='rgba(144,139,112,'+(.055+.12*(1-flat))+')';ctx.lineWidth=Math.max(.55,Math.min(1.1,p.r*.008));ctx.stroke();
  }
- ctx.save();trace(vertices);ctx.clip();if(grainPattern){ctx.fillStyle=grainPattern;ctx.globalAlpha=.50;ctx.fillRect(0,0,origamiW,origamiH)}ctx.restore();
+ ctx.save();trace(vertices);ctx.clip();if(grainPattern){ctx.fillStyle=grainPattern;ctx.globalAlpha=.50;ctx.fillRect(p.x-p.r*1.5,p.y-p.r*1.5,p.r*3,p.r*3)}ctx.restore();
  // Exterior paper edge and center body ridge are part of the same folded sheet.
  trace(vertices);ctx.strokeStyle='rgba(154,151,120,'+(.42*(1-flat)+.12)+')';ctx.lineWidth=Math.max(.7,Math.min(1.6,p.r*.01));ctx.stroke();
  if(flat<.97){
@@ -404,28 +451,28 @@ function drawOrigami(p){
  origamiPose=p;
 }
 function tweenOrigami(ms,updater){
- cancelAnimationFrame(origamiFrame);return new Promise(resolve=>{let start=performance.now();
- const frame=now=>{const t=clamp((now-start)/ms,0,1);updater(t,now);if(t<1)origamiFrame=requestAnimationFrame(frame);else{origamiFrame=0;resolve()}};
+ cancelAnimationFrame(origamiFrame);return new Promise(resolve=>{const clock=frameClock();
+ const frame=now=>{const elapsed=clock(now),t=clamp(elapsed/ms,0,1);updater(t,elapsed);if(t<1)origamiFrame=requestAnimationFrame(frame);else{origamiFrame=0;resolve()}};
  origamiFrame=requestAnimationFrame(frame)});
 }
-function pathPoint(points,t){
- let j=0;while(j<points.length-2&&t>points[j+1][0])j++;
- const a=points[j],b=points[j+1],q=sm((t-a[0])/(b[0]-a[0]));
- return [mix(a[1],b[1],q),mix(a[2],b[2],q),mix(a[3],b[3],q),mix(a[4],b[4],q)];
-}
+function pathPoint(points,t){return curvePoint(points,t)}
+let origamiResizeDirty=true;
+window.addEventListener('resize',()=>{origamiResizeDirty=true},{passive:true});
 function restOrigami(){
+ const initial=origamiPose?.flap??.18,clock=frameClock();
  const animate=now=>{
   if(!stormRunning||!bundleStage.classList.contains('perched')||bundleStage.classList.contains('opening')){origamiFrame=0;return}
-  resizeOrigami();origamiLanding=landingPoint();const l=origamiLanding;
-  unfoldPaper.style.setProperty('--land-x',l.x+'px');unfoldPaper.style.setProperty('--land-y',l.y+'px');
-  const flap=.18+.13*Math.sin(now/760)+.07*Math.sin(now/1320);
+  if(origamiResizeDirty){resizeOrigami();origamiLanding=landingPoint();origamiResizeDirty=false;
+   unfoldPaper.style.setProperty('--land-x',origamiLanding.x+'px');unfoldPaper.style.setProperty('--land-y',origamiLanding.y+'px')}
+  const t=clock(now),l=origamiLanding,blend=sm(t/500);
+  const flap=mix(initial,.18+.075*Math.sin(t/760)+.04*Math.sin(t/1320),blend);
   drawOrigami({x:l.x,y:l.y-2,r:l.r,flat:0,flap,turn:.07,pitch:.12,roll:-.07,shadow:.8});
   origamiFrame=requestAnimationFrame(animate);
  };
- origamiFrame=requestAnimationFrame(animate);
+ origamiResizeDirty=true;origamiFrame=requestAnimationFrame(animate);
 }
 async function butterflyFlight(){
- bundleStage.hidden=false;bundleStage.className='origami-garden';unfoldPaper.disabled=true;
+ bundleStage.hidden=false;bundleStage.className='origami-garden landing';unfoldPaper.disabled=true;
  resizeOrigami();origamiLanding=landingPoint();const w=origamiW,h=origamiH,l=origamiLanding;
  // The final paper flies back from the right edge, creases into a butterfly,
  // arcs above the flower and banks downward to land.
@@ -455,22 +502,22 @@ unfoldPaper.addEventListener('click',async()=>{
  await tweenOrigami(680,t=>{const q=sm(t);drawOrigami({x:cx,y:origamiH*.5,r:mix(base,Math.max(origamiW,origamiH)*.7,q),flat:1,flap:0,turn:0,pitch:0,roll:0,shadow:0})});
  gate.style.visibility='';showScene(invite);bundleStage.classList.add('revealing');
  const fade=shot(storm,[{opacity:1,offset:0},{opacity:0,offset:1,easing:ease}],700);
- await delay(700);storm.hidden=true;clearShot(fade);storm.className='paper-storm';bundleStage.hidden=true;bundleStage.className='origami-garden';storm.querySelector('.storm-backdrop').style.opacity='';stormRunning=false;
+ await atShot(fade,1,700);storm.hidden=true;clearShot(fade);storm.className='paper-storm';bundleStage.hidden=true;bundleStage.className='origami-garden';storm.querySelector('.storm-backdrop').style.opacity='';stormRunning=false;
  await delay(420);changing=false;scheduleAutoPull();$('inviteHeading').focus({preventScroll:true});
 });
 
 function bezier(p,q,c,t){let s=1-t;return {x:s*s*p.x+2*s*t*c.x+t*t*q.x,y:s*s*p.y+2*s*t*c.y+t*t*q.y}}
 function flightFrames(p,q,c,size,side){
- const out=[];for(let i=0;i<=14;i++){const t=i/14;const at=bezier(p,q,c,t);out.push({offset:t,opacity:1,transform:'translate3d('+(at.x-size/2)+'px,'+(at.y-size/2)+'px,0) rotate('+(side*220*t)+'deg) scale('+(0.51+Math.sin(Math.PI*t)*.65+t*.28)+')'})}return out;
+ const out=[];for(let i=0;i<=60;i++){const u=i/60,t=u*u*(3-2*u);const at=bezier(p,q,c,t);out.push({offset:u,opacity:1,transform:'translate3d('+(at.x-size/2)+'px,'+(at.y-size/2)+'px,0) rotate('+(side*220*t)+'deg) scale('+(0.51+Math.sin(Math.PI*t)*.65+t*.28)+')'})}return out;
 }
 async function starTransition(old,next,nextIndex){
- starJourney.hidden=false;starJourney.className='star-journey';const sheet=starJourney.querySelector('.map-sheet'),sky=starJourney.querySelector('.journey-sky'),pins=Array.from(starJourney.querySelectorAll('.map-origin-pin')),trails=$('starTrails'),starA=$('flightBangka'),starB=$('flightJepara'),reveal=starJourney.querySelector('.star-reveal-sheet');
+ starJourney.hidden=true;starJourney.className='star-journey';const sheet=starJourney.querySelector('.map-sheet'),sky=starJourney.querySelector('.journey-sky'),pins=Array.from(starJourney.querySelectorAll('.map-origin-pin')),trails=$('starTrails'),starA=$('flightBangka'),starB=$('flightJepara'),reveal=starJourney.querySelector('.star-reveal-sheet');
  pins.forEach(pin=>{pin.classList.remove('is-lit');pin.querySelector('.pin-star').style.opacity=''});
  trails.replaceChildren();
  const all=[];
- all.push(shot(starJourney,[{opacity:0,offset:0,easing:ease},{opacity:1,offset:1}],420));
+ cameraWipe.classList.add('calendar-turn');const entry=beginWipe(1450);await atShot(entry,.42,620);starJourney.hidden=false;
  const mapIn=shot(sheet,[{opacity:0,transform:'translate3d(0,35%,0) rotateX(50deg) rotateZ(-12deg) scale(.62)',offset:0,easing:'cubic-bezier(.19,.75,.21,1)'},{opacity:1,transform:'translate3d(0,-3%,0) rotateX(-4deg) rotateZ(1deg) scale(1.02)',offset:.72,easing:ease},{opacity:1,transform:'none',offset:1}],880);
- all.push(mapIn);await delay(620);pins.forEach(pin=>pin.classList.add('is-lit'));await delay(790);
+ all.push(mapIn);await atShot(mapIn,.72,620);pins.forEach(pin=>pin.classList.add('is-lit'));await Promise.all([atShot(entry,1,700),atShot(mapIn,1,700)]);finishWipe(entry);cameraWipe.classList.remove('calendar-turn');await delay(420);
  const viewportW=innerWidth,viewportH=innerHeight;
  const centerOf=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width*.5,y:r.top+r.height*.5}};
  const pp=pins.map(pin=>centerOf(pin.querySelector('.pin-star')));
@@ -493,9 +540,9 @@ async function starTransition(old,next,nextIndex){
     const frames=[{opacity:0,transform:tr(at,.2),offset:0},{opacity:0,transform:tr(at,.2),offset:start},{opacity:.95,transform:tr(at,1),offset:start+.055},{opacity:0,transform:tr(end,.45),offset:Math.min(.98,start+.28)},{opacity:0,transform:tr(end,.2),offset:1}];
     all.push(shot(el,frames,duration+240));
  }
- await delay(duration);
+ await Promise.all(fly.map(a=>atShot(a,1,duration)));
  const orbit=stars.map((el,i)=>{
-   const frames=[];for(let j=0;j<=24;j++){const t=j/24,angle=Math.PI*(i?0:1)+Math.PI*2*t;const x=center.x+Math.cos(angle)*radius*(1-.17*t),y=center.y+Math.sin(angle)*radius*.70;frames.push({offset:t,opacity:1,transform:'translate3d('+(x-20)+'px,'+(y-20)+'px,0) rotate('+(t*250*(i?1:-1)+(i?220:-220))+'deg) scale('+(0.79+0.15*Math.sin(Math.PI*t))+')'})}
+   const frames=[];for(let j=0;j<=60;j++){const u=j/60,t=u*u*(3-2*u),angle=Math.PI*(i?0:1)+Math.PI*2*t;const x=center.x+Math.cos(angle)*radius*(1-.17*t),y=center.y+Math.sin(angle)*radius*.70;frames.push({offset:u,opacity:1,transform:'translate3d('+(x-20)+'px,'+(y-20)+'px,0) rotate('+(t*250*(i?1:-1)+(i?220:-220))+'deg) scale('+(0.79+0.15*Math.sin(Math.PI*t))+')'})}
    return shot(el,frames,1380);
  });
  fly.forEach(clearShot);all.push(...orbit);
@@ -508,13 +555,13 @@ async function starTransition(old,next,nextIndex){
   {opacity:0,transform:'translate3d(0,-72%,0) rotateZ(8deg) rotateX(-32deg) scale(1.12)',offset:1}
  ],1280);
  all.push(revealMotion);
- await delay(610);
+ await atShot(revealMotion,.52,610);
  // The expanding star-paper covers the frame while the sky is removed.
  starJourney.style.background='transparent';clearShot(skyShot);sky.style.opacity='0';orbit.forEach(clearShot);
  old.hidden=true;old.classList.remove('is-leaving','backwards');for(const cord of old.querySelectorAll('.pull-cord'))resetCord(cord,old);
  next.hidden=false;next.classList.remove('is-incoming','backwards','first-opening');next.classList.add('is-current','pop-reveal');
  paperIndex=nextIndex;updatePaperNav();window.scrollTo({top:0,behavior:'instant'});
- await delay(680);starJourney.hidden=true;starJourney.style.background='';sky.style.opacity='';all.forEach(clearShot);trails.replaceChildren();
+ await atShot(revealMotion,1,680);starJourney.hidden=true;starJourney.style.background='';sky.style.opacity='';all.forEach(clearShot);trails.replaceChildren();
  next.inert=false;paperBusy=false;updatePaperNav();next.querySelector('h3').setAttribute('tabindex','-1');next.querySelector('h3').focus({preventScroll:true});
 }
 
@@ -544,8 +591,14 @@ function roadMotion(t){ // gentle pull-away, continuous travel, then braking
  if(t<=b)return (t-a*.5)/(1-(a+1-b)*.5);
  return 1-.5*(1-t)*(1-t)/(1-b)/(1-(a+1-b)*.5);
 }
+const roadGrain=document.createElement('canvas');roadGrain.width=roadGrain.height=160;
+{const c=roadGrain.getContext('2d');c.fillStyle='#627f5420';for(let i=0;i<54;i++)c.fillRect(safeRandom(i+421)*158,safeRandom(i+912)*158,1.1,1.1)}
+const roadPatterns=new WeakMap();
+function roadTexture(ctx){if(!roadPatterns.has(ctx))roadPatterns.set(ctx,ctx.createPattern(roadGrain,'repeat'));return roadPatterns.get(ctx)}
+const discUnit=Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
 function paintVillage(ctx,w,h,progress,elapsed){
- const travel=roadAt(progress),intro=smooth(elapsed/.15),arrival=smooth((progress-.84)/.16),tilt=easeLerp(-.12,.13,smooth(progress));
+ const travel=roadAt(progress),before=roadAt(progress-.009),after=roadAt(progress+.009);travel.angle=Math.atan2(after.y-before.y,after.x-before.x);
+ const arrival=smooth((progress-.84)/.16),tilt=easeLerp(-.12,.13,smooth(progress));
  const zoom=Math.min(w/465,h/690)*easeLerp(.94,1.34,arrival);
  const cameraToVenue=ROAD_SITE_SIDE.resto==='south'?407:143;
  const afterTurn=smooth((progress-.31)/.22);
@@ -559,7 +612,7 @@ function paintVillage(ctx,w,h,progress,elapsed){
    ctx.beginPath();v.forEach((p,i)=>{let q=P(...p);if(i)ctx.lineTo(...q);else ctx.moveTo(...q)});ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=line*zoom;ctx.stroke()}
  };
  const line=(v,color,width,dash=[])=>{ctx.beginPath();v.forEach((p,i)=>{const q=P(...p);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.strokeStyle=color;ctx.lineWidth=width*zoom;ctx.setLineDash(dash.map(n=>n*zoom));ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();ctx.setLineDash([])};
- function disc(x,y,r,z,color,stroke=''){const points=[];for(let n=0;n<36;n++){const a=n*2*Math.PI/36;points.push([x+Math.cos(a)*r,y+Math.sin(a)*r,z])}poly(points,color,stroke)}
+ function disc(x,y,r,z,color,stroke=''){const points=discUnit.map(([dx,dy])=>[x+dx*r,y+dy*r,z]);poly(points,color,stroke)}
  function box(x,y,ww,dd,hh,colors,z=0){
   const X=x+ww,Y=y+dd,Z=z+hh;
   poly([[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]],'#5a6e492c');
@@ -599,13 +652,10 @@ function paintVillage(ctx,w,h,progress,elapsed){
  // Clear the screen and paint a textured, sage-coloured paper base.
  const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#f3efdf');g.addColorStop(.48,'#dce4d3');g.addColorStop(1,'#b8c9b3');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
  poly([[-1600,-1500],[2600,-1500],[2600,2200],[-1600,2200]],'#d5dfc9');
- // A moving speckle pattern follows the paper world instead of the screen.
- ctx.fillStyle='#627f5420';
- let minx=Math.floor((lookX-950)/31)*31,miny=Math.floor((lookY-850)/31)*31;
- for(let iy=0;iy<55;iy+=1)for(let ix=0;ix<60;ix+=1){
-   const xx=minx+ix*31+11*safeRandom(ix+iy*12),yy=miny+iy*31+11*safeRandom(iy+ix*6),pt=P(xx,yy);if(pt[0]<0||pt[0]>w||pt[1]<0||pt[1]>h)continue;
-   ctx.fillRect(pt[0],pt[1],Math.max(.7,zoom),Math.max(.7,zoom));
- }
+ // One cached tile locked to world coordinates; unlike index-based random
+ // flecks it cannot flicker when the camera crosses a grid boundary.
+ ctx.save();ctx.transform(cos*zoom,sin*.72*zoom,-sin*zoom,cos*.72*zoom,w*.5-(lookX*cos-lookY*sin)*zoom,h*.51-(lookX*sin+lookY*cos)*.72*zoom);
+ ctx.fillStyle=roadTexture(ctx);ctx.fillRect(-1600,-1500,4200,3700);ctx.restore();
  // Main road intersection (approach from south, then turn west).
  poly([[-1600,205],[2600,205],[2600,345],[-1600,345]],'#b2b5a7');
  poly([[750,-1500],[900,-1500],[900,2200],[750,2200]],'#b2b5a7');
@@ -723,18 +773,16 @@ async function calendarTransition(revealRoad){
  const skip=()=>{if(skipped)return;skipped=true;stop();};
  skipCalendar.addEventListener('click',skip);
  const phase=ms=>Promise.race([delay(ms),interrupt]);
+ const motion=(a,f=1,ms=0)=>Promise.race([atShot(a,f,ms),interrupt]);
  const animate=(el,frames,ms)=>{const a=shot(el,frames,ms);animations.push(a);return a};
  function ready(){if(!roadReady){roadReady=true;revealRoad()}}
  try {
    // The existing page crosses the lens as a physical sheet. Behind it,
    // the desk calendar rises off the paper surface and unfolds on its hinge.
    cameraWipe.classList.add('calendar-turn');
-   const oldCamera=animate(paperBook,[
-    {transform:cameraPose(),offset:0,easing:'cubic-bezier(.30,.06,.23,1)'},
-    {transform:cameraPose(1.42,-12,44,13,-8,-4),offset:1}
-   ],640);
+   const oldCamera=cameraTrack(paperBook,[[0,1,0,0,0,0,0],[1,1.42,-12,44,13,-8,-4]],640);animations.push(oldCamera);
    entryWipe=beginWipe(1540);
-   await phase(630);
+   await motion(entryWipe,.42,630);
    calendarJourney.hidden=false;
    calendarWorld.style.transform='translate3d(0,0,0) scale(1)';
    animate(calendarWorld,[
@@ -750,7 +798,7 @@ async function calendarTransition(revealRoad){
     {transform:'scaleX(.12) skewY(-15deg)',offset:0,easing:ease},
     {transform:'scaleX(1) skewY(0deg)',offset:1}
    ],1050);
-   await phase(920);finishWipe(entryWipe);entryWipe=null;cameraWipe.classList.remove('calendar-turn');
+   await motion(entryWipe,1,920);finishWipe(entryWipe);entryWipe=null;cameraWipe.classList.remove('calendar-turn');
    clearShot(oldCamera);if(skipped)return ready();
    await phase(280);if(skipped)return ready();
    animations.forEach(clearShot);animations.length=0;
@@ -767,7 +815,7 @@ async function calendarTransition(revealRoad){
    const zoomIn=animate(calendarWorld,[
     {transform:'translate3d(0px,0px,0) scale(1) rotate(0deg)',offset:0,easing:'cubic-bezier(.37,.05,.20,1)'},
     {transform:close,offset:1}],1280);
-   await phase(1280);calendarWorld.style.transform=close;clearShot(zoomIn);if(skipped)return ready();
+   await motion(zoomIn,1,1280);calendarWorld.style.transform=close;clearShot(zoomIn);if(skipped)return ready();
    // The physical rubber stamp arrives, makes contact with the paper, then
    // lifts away to leave a slightly irregular pink ink impression.
    const press=animate(calendarStamp,[
@@ -775,16 +823,16 @@ async function calendarTransition(revealRoad){
     {opacity:1,transform:'translate(-48%,-161%) rotate(5deg)',offset:.52,easing:'cubic-bezier(.48,.01,.24,1)'},
     {opacity:1,transform:'translate(-50%,-101%) rotate(0deg)',offset:.84,easing:'cubic-bezier(.12,.65,.17,1)'},
     {opacity:1,transform:'translate(-50%,-98%) scaleY(.92)',offset:1}],540);
-   await phase(540);if(skipped)return ready();
+   await motion(press,1,540);if(skipped)return ready();
    calendarInk.style.opacity='1';rustle();
    calendarStamp.style.opacity='1';calendarStamp.style.transform='translate(-50%,-98%) scaleY(.92)';clearShot(press);
    animate(calendarInk,[{opacity:.25,offset:0},{opacity:1,offset:.6},{opacity:.96,offset:1}],170);
-   const impact=animate(calendarWorld,[{transform:close,offset:0},{transform:view(zoom*1.008,tx+1,ty+3,-.11),offset:.35},{transform:close,offset:1}],175);await phase(170);clearShot(impact);if(skipped)return ready();
+   const impact=animate(calendarWorld,[{transform:close,offset:0},{transform:view(zoom*1.008,tx+1,ty+3,-.11),offset:.35},{transform:close,offset:1}],175);await motion(impact,1,175);clearShot(impact);if(skipped)return ready();
    const lift=animate(calendarStamp,[
     {opacity:1,transform:'translate(-50%,-98%) scaleY(.92)',offset:0,easing:ease},
     {opacity:1,transform:'translate(-46%,-171%) rotate(-5deg)',offset:.42,easing:ease},
     {opacity:0,transform:'translate(-10%,-355%) rotate(16deg)',offset:1}],660);
-   await phase(660);calendarStamp.style.opacity='0';clearShot(lift);if(skipped)return ready();
+   await motion(lift,1,660);calendarStamp.style.opacity='0';clearShot(lift);if(skipped)return ready();
    await phase(550);if(skipped)return ready();
    // Begin the ascent with a small pull-back from the date. The street
    // and calendar then share the same vertical sweep; their edges meet.
@@ -792,7 +840,7 @@ async function calendarTransition(revealRoad){
     {transform:close,offset:0,easing:'cubic-bezier(.30,.04,.23,1)'},
     {transform:view(zoom*.85,tx*.85,ty*.85+innerHeight*.10),offset:1}
    ],340);
-   await phase(340);if(skipped)return ready();
+   await motion(rise,1,340);if(skipped)return ready();
    ready();
    const panEase='cubic-bezier(.45,.05,.24,1)';
    const roadPan=animate(roadJourney,[
@@ -801,7 +849,7 @@ async function calendarTransition(revealRoad){
    const liftWorld=animate(calendarJourney,[
     {transform:'translate3d(0,0%,0)',offset:0,easing:panEase},
     {transform:'translate3d(0,100%,0)',offset:1}],1280);
-   await phase(1280);
+   await motion(liftWorld,1,1280);
    calendarJourney.hidden=true;clearShot(roadPan);clearShot(liftWorld);clearShot(rise);
  }finally{
    ready();skipCalendar.removeEventListener('click',skip);calendarJourney.hidden=true;if(entryWipe)finishWipe(entryWipe);cameraWipe.classList.remove('calendar-turn');
@@ -810,18 +858,19 @@ async function calendarTransition(revealRoad){
 }
 
 async function roadTransition(old,next,nextIndex){
- roadJourney.hidden=true;roadJourney.className='road-journey';roadJourney.style.background='';roadCanvas.style.opacity='';roadPaperReveal.style.opacity='';roadProgress.style.width='0';roadTitle.textContent=routeStopNames[0];
+ roadJourney.hidden=true;roadJourney.className='road-journey';roadJourney.style.background='';roadCanvas.style.opacity='';roadPaperReveal.style.opacity='';roadProgress.style.transform='scaleX(0)';roadTitle.textContent=routeStopNames[0];
  const ctx=roadCanvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas unavailable');
  const stops=Array.from(roadJourney.querySelectorAll('[data-stop]'));stops.forEach((s,i)=>s.classList.toggle('active',i===0));
  let raf=0,finished=false,lastStop=-1,previousW=0,previousH=0;
  const total=6550;
  function prepareRoad(){
-    roadJourney.hidden=false;const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.6);
+    roadJourney.hidden=false;const w=innerWidth,h=innerHeight,dpr=canvasScale();
     roadCanvas.width=Math.round(w*dpr);roadCanvas.height=Math.round(h*dpr);previousW=w;previousH=h;
     ctx.setTransform(roadCanvas.width/w,0,0,roadCanvas.height/h,0,0);paintVillage(ctx,w,h,0,0);
  }
  await calendarTransition(prepareRoad);
- const start=performance.now();
+ const clock=frameClock();
+ let titleAnim=null,titleVersion=0;
  const intro=null;
  await new Promise(resolve=>{
    const finish=()=>{if(finished)return;finished=true;cancelAnimationFrame(raf);skipRoad.removeEventListener('click',finish);resolve()};
@@ -829,32 +878,37 @@ async function roadTransition(old,next,nextIndex){
    const tick=now=>{
      if(finished)return;
      try{
-      const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.6);
+      const w=innerWidth,h=innerHeight,dpr=canvasScale();
       if(w!==previousW||h!==previousH){roadCanvas.width=Math.round(w*dpr);roadCanvas.height=Math.round(h*dpr);previousW=w;previousH=h}
       ctx.setTransform(roadCanvas.width/w,0,0,roadCanvas.height/h,0,0);
-      const linear=clamp((now-start)/total,0,1),t=clamp((linear-.045)/.88,0,1),p=roadMotion(t);
+      const linear=clamp(clock(now)/total,0,1),t=clamp((linear-.045)/.88,0,1),p=roadMotion(t);
       paintVillage(ctx,w,h,p,linear);
-      roadProgress.style.width=(linear*100)+'%';
+      roadProgress.style.transform='scaleX('+linear+')';
       const step=p<.43?0:p<.78?1:2;
-      if(step!==lastStop){lastStop=step;roadTitle.textContent=routeStopNames[step];stops.forEach((s,i)=>s.classList.toggle('active',i<=step))}
+      if(step!==lastStop){lastStop=step;stops.forEach((s,i)=>s.classList.toggle('active',i<=step));
+       const ver=++titleVersion;if(roadTitle.textContent!==routeStopNames[step]){clearShot(titleAnim);
+        titleAnim=shot(roadTitle,[{opacity:1,transform:'translateY(0)',offset:0,easing:ease},{opacity:0,transform:'translateY(-8px)',offset:1}],180);
+        const previous=titleAnim;atShot(previous,1,180).then(()=>{if(ver!==titleVersion||finished)return;roadTitle.textContent=routeStopNames[step];clearShot(previous);
+          titleAnim=shot(roadTitle,[{opacity:0,transform:'translateY(8px)',offset:0,easing:ease},{opacity:1,transform:'translateY(0)',offset:1}],230)})}
+      }
       if(linear===1){finish();return}raf=requestAnimationFrame(tick);
      }catch(e){finish();}
    };
    raf=requestAnimationFrame(tick);
  });
- roadJourney.classList.add('is-arriving');const reveal=shot(roadPaperReveal,[
+ clearShot(titleAnim);roadJourney.classList.add('is-arriving');const reveal=shot(roadPaperReveal,[
    {opacity:0,transform:'translate(0,-6%) rotateZ(-15deg) scale(.03)',offset:0,easing:'cubic-bezier(.18,.75,.21,1)'},
    {opacity:1,transform:'translate(0,-6%) rotateZ(-5deg) scale(.88)',offset:.37,easing:ease},
    {opacity:1,transform:'none',offset:.51,easing:ease},
    {opacity:1,transform:'none',offset:.59,easing:'cubic-bezier(.36,.04,.20,1)'},
    {opacity:0,transform:'translate(-10%,-78%) rotateZ(9deg) rotateX(15deg) scale(1.1)',offset:1}],1220);
- await delay(630);
+ await atShot(reveal,.52,630);
  roadCanvas.style.opacity='0';roadJourney.style.background='transparent';clearShot(intro);
  old.hidden=true;old.classList.remove('is-leaving','backwards');
  for(const cord of old.querySelectorAll('.pull-cord'))resetCord(cord,old);
  next.hidden=false;next.classList.remove('is-incoming','backwards','first-opening');next.classList.add('is-current','pop-reveal');
  paperIndex=nextIndex;updatePaperNav();window.scrollTo({top:0,behavior:'instant'});
- await delay(610);
+ await atShot(reveal,1,610);
  roadJourney.hidden=true;clearShot(reveal);roadJourney.style.background='';roadCanvas.style.opacity='';
  next.inert=false;paperBusy=false;updatePaperNav();const head=next.querySelector('h3');if(head){head.setAttribute('tabindex','-1');head.focus({preventScroll:true})}
 }
@@ -862,14 +916,11 @@ async function roadTransition(old,next,nextIndex){
 function openBook(){
  if(reduce()){scheduleAutoPull();return;} 
  paperBusy=true;paperBook.classList.add('cinematic-active');bookTurn.hidden=false;bookTurn.className='book-turn opening';updatePaperNav();startForeground(false,true);
- const camera=shot(paperBook,[
-  {transform:cameraPose(1.95,26,46,13,-15,-5),offset:0,easing:'cubic-bezier(.18,.72,.21,1)'},
-  {transform:cameraPose(1.30,-18,18,8,9,3),offset:.43,easing:ease},
-  {transform:cameraPose(.96,2,-3,-2,0,0),offset:.84,easing:ease},
-  {transform:cameraPose(),offset:1}
+ const camera=cameraTrack(paperBook,[
+  [0,1.95,26,46,13,-15,-5],[.43,1.30,-18,18,8,9,3],[.84,.98,2,-3,-2,0,0],[1,1,0,0,0,0,0]
  ],1680);
  const layers=planeMotion(paperSlides[0],true,1,1550);
- setTimeout(()=>{bookTurn.hidden=true;bookTurn.className='book-turn';clearShot(camera);layers.forEach(clearShot);stopForeground();paperBook.classList.remove('cinematic-active');paperBusy=false;updatePaperNav()},1700);
+ atShot(camera,1,1700).then(()=>{bookTurn.hidden=true;bookTurn.className='book-turn';clearShot(camera);layers.forEach(clearShot);stopForeground();paperBook.classList.remove('cinematic-active');paperBusy=false;updatePaperNav()});
 }
 async function goPaper(nextIndex){
  if(paperBusy||changing||nextIndex<0||nextIndex>=paperSlides.length||nextIndex===paperIndex||current!==invite)return;
@@ -890,7 +941,7 @@ async function goPaper(nextIndex){
  }
  if(!goingBack&&next.id==='familySlide'&&!reduce()){
    try{await starTransition(old,next,nextIndex)}catch{
-    starJourney.hidden=true;old.hidden=true;old.classList.remove('is-leaving','backwards');
+    starJourney.hidden=true;cameraWipe.hidden=true;cameraWipe.classList.remove('calendar-turn');old.hidden=true;old.classList.remove('is-leaving','backwards');
     next.hidden=false;next.inert=false;next.classList.add('is-current','pop-reveal');paperIndex=nextIndex;paperBusy=false;updatePaperNav();window.scrollTo(0,0);
    }return;
  }
@@ -899,26 +950,26 @@ async function goPaper(nextIndex){
    paperBook.classList.add('cinematic-active');startForeground(goingBack);
    const sway=Math.min(innerWidth*.19,92)*dir;
    // A pan, an orbit and a dolly through the fold, not a simple scale/fade.
-   camera=shot(paperBook,[
-    {transform:cameraPose(),offset:0,easing:'cubic-bezier(.25,.52,.2,1)'},
-    {transform:cameraPose(1.12,-sway*.36,-10,10,-dir*9,-dir*3),offset:.19,easing:'cubic-bezier(.38,.12,.25,1)'},
-    {transform:cameraPose(1.90,anchor.x-sway*.45,anchor.y*.64+fromScroll*.1,13,-dir*18,-dir*6),offset:.40,easing:'linear'},
-    {transform:cameraPose(2.08,sway*.57,-28,12,dir*7,dir*4),offset:.51,easing:'cubic-bezier(.19,.72,.2,1)'},
-    {transform:cameraPose(closing?1.55:1.31,sway*.55,closing?44:13,closing?15:7,dir*13,dir*4),offset:.65,easing:ease},
-    {transform:cameraPose(closing?.88:.97,-sway*.07,-3,-2,0,0),offset:.88,easing:ease},
-    {transform:cameraPose(),offset:1}
+   camera=cameraTrack(paperBook,[
+    [0,1,0,0,0,0,0],
+    [.19,1.12,-sway*.36,-10,10,-dir*9,-dir*3],
+    [.40,1.85,anchor.x-sway*.45,anchor.y*.64+fromScroll*.1,13,-dir*18,-dir*6],
+    [.51,2.01,sway*.57,-28,12,dir*7,dir*4],
+    [.65,closing?1.51:1.31,sway*.55,closing?44:13,closing?15:7,dir*13,dir*4],
+    [.88,closing?.94:.985,-sway*.07,-3,-2,0,0],
+    [1,1,0,0,0,0,0]
    ],TRAVEL_MS);
    oldLayers=planeMotion(old,false,dir,SWAP_MS);
    bookTurn.hidden=false;bookTurn.className='book-turn turning';
    wipe=beginWipe(TRAVEL_MS,goingBack);
-   await delay(SWAP_MS);
+   await atShot(wipe,.43,SWAP_MS);
  }
  old.hidden=true;old.classList.remove('is-leaving','backwards');oldLayers.forEach(clearShot);
  for(const cord of old.querySelectorAll('.pull-cord'))resetCord(cord,old);
  next.hidden=false;next.classList.remove('is-incoming','backwards','first-opening');next.classList.add('is-current','pop-reveal');
  paperIndex=nextIndex;updatePaperNav();window.scrollTo({top:0,behavior:'instant'});
  if(nextIndex===0)startSignature(next);
- if(!reduce()){newLayers=planeMotion(next,true,dir,TRAVEL_MS-SWAP_MS);await delay(TRAVEL_MS-SWAP_MS)}
+ if(!reduce()){newLayers=planeMotion(next,true,dir,TRAVEL_MS-SWAP_MS);await Promise.all([atShot(camera,1,TRAVEL_MS-SWAP_MS),atShot(wipe,1,TRAVEL_MS-SWAP_MS),...newLayers.map(a=>atShot(a,1,TRAVEL_MS-SWAP_MS))])}
  bookTurn.hidden=true;bookTurn.className='book-turn';finishWipe(wipe);clearShot(camera);newLayers.forEach(clearShot);stopForeground();paperBook.classList.remove('cinematic-active');
  next.inert=false;paperBusy=false;updatePaperNav();
  if(closing&&!reduce())launchBird();

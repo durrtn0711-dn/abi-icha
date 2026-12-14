@@ -627,3 +627,20 @@ html,body{max-width:100%;overflow-x:clip}
 .camera-wipe.calendar-turn{z-index:110}
 .desk-calendar{transform-origin:50% 100%;backface-visibility:hidden;will-change:transform}
 .calendar-backstand{transform-origin:0 100%;will-change:transform}
+
+/* V5: smooth composited camera / scene transitions. Keep expensive decoration
+   static while translating entire layers; pause inactive document animations. */
+.motion-paused *, .motion-paused *::before,.motion-paused *::after{animation-play-state:paused!important}
+.origami-garden.landing .garden-bloom{animation-play-state:paused}
+.road-progress span{width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform}
+.road-top h2{will-change:transform,opacity}
+.storm-sheet,.storm-hero,.wipe-paper,.map-sheet,.star-reveal-sheet,.road-paper-reveal{will-change:transform,opacity}
+#origamiCanvas,#roadCanvas{backface-visibility:hidden;transform:translateZ(0)}
+.calendar-world,.calendar-journey,.road-journey,.star-journey,.origami-garden{backface-visibility:hidden}
+@media(max-width:600px){
+ .storm-sheet{box-shadow:0 4px 7px #29342729,0 1px 0 #b6b5a7}
+ .calendar-ground-shadow{filter:none;background:radial-gradient(ellipse,#4d573f55,transparent 68%)}
+ .calendar-orchid,.garden-bloom-wrap,.garden-leaves{filter:drop-shadow(0 7px 6px #53634335)}
+ .map-sheet{box-shadow:0 8px 0 #9ead98,0 13px 0 #b7c0ac,0 16px 22px #27392c35}
+ .flight-star{filter:drop-shadow(0 0 5px #fce0a3)}
+}
