@@ -15,7 +15,8 @@
   <div class="atmosphere" aria-hidden="true"></div>
   <article class="paper welcome-paper">
     <div class="paper-content">
-      <p class="eyebrow welcome-label">Dear our beloved guest,</p>
+      <p class="eyebrow welcome-label" style="font-size:1.1rem;line-height:1.25;margin-bottom:.35rem">Yth.</p>
+      <p id="guestName" style="font:600 clamp(1.15rem,4.9vw,1.6rem)/1.2 var(--serif);color:#40543d;margin:0 auto 12px;max-width:100%;overflow-wrap:anywhere">Tamu Undangan</p>
       <h1 class="signature-title"><span class="visually-hidden">Abi &amp; Icha</span><svg class="signature" viewBox="0 0 425 126" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
 <g class="line-a">
  <path pathLength="1" d="M14 100 Q34 99 48 73 C58 55 64 32 81 18 C85 15 88 18 85 23 C76 43 68 80 72 96 C74 102 85 95 91 86"/>
@@ -33,7 +34,7 @@
       <p class="greeting">Thank you for being a kind presence in our lives. Your warmth has made our journey a little brighter. Before we welcome you into our next chapter, we would love to share how our story began.</p>
       <div class="welcome-actions">
         <button id="directOpen" class="primary" type="button">Lihat Undangan</button>
-        <button id="start" class="secondary-button" type="button">Discover Our Story</button>
+        <button id="start" class="secondary-button" type="button">Temukan Cerita Kami</button>
       </div>
     </div>
   </article>
@@ -185,5 +186,8 @@
 </main>
 <div class="camera-wipe" id="cameraWipe" hidden aria-hidden="true"><div class="wipe-paper"><span class="wipe-edge"></span><span class="wipe-grain"></span></div></div>
 <script src="./wedding.js?v=16-cinema" defer></script>
+<script>
+(()=>{try{const q=new URLSearchParams(location.search);const name=(q.get("to")||"").trim().replace(/\s+/g," ").slice(0,180);if(name)document.getElementById("guestName").textContent=name;}catch(_){}})();
+</script>
 </body>
 </html>
